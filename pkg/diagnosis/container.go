@@ -54,9 +54,9 @@ func (ContainerErrorClassifier) Classify(results ScanResults) []Finding {
 // ── FailedMount (Pattern 1) ──────────────────────────────────────────────────
 
 var (
-	quotedNameRe   = regexp.MustCompile(`"([^"]+)"`)
-	cmNotFoundRe   = regexp.MustCompile(`(?i)configmap\s+"([^"]+)"\s+not\s+found`)
-	secNotFoundRe  = regexp.MustCompile(`(?i)secret\s+"([^"]+)"\s+not\s+found`)
+	quotedNameRe  = regexp.MustCompile(`"([^"]+)"`)
+	cmNotFoundRe  = regexp.MustCompile(`(?i)configmap\s+"([^"]+)"\s+not\s+found`)
+	secNotFoundRe = regexp.MustCompile(`(?i)secret\s+"([^"]+)"\s+not\s+found`)
 )
 
 func classifyMountError(message string) string {

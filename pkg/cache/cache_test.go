@@ -40,13 +40,13 @@ func TestLoad_ValidFile(t *testing.T) {
 		ScannedAt: now,
 		Findings: []diagnosis.Finding{
 			{
-				Category:  diagnosis.CategoryOOMKilled,
-				Severity:  diagnosis.SeverityCritical,
-				EnvName:   "prod",
+				Category:   diagnosis.CategoryOOMKilled,
+				Severity:   diagnosis.SeverityCritical,
+				EnvName:    "prod",
 				ClusterCtx: "aks-prod",
-				Namespace: "payments",
-				PodName:   "api-123",
-				OneLiner:  "OOM killed",
+				Namespace:  "payments",
+				PodName:    "api-123",
+				OneLiner:   "OOM killed",
 			},
 		},
 	}
@@ -62,6 +62,7 @@ func TestLoad_ValidFile(t *testing.T) {
 	}
 	if loaded == nil {
 		t.Fatal("expected non-nil cache")
+		return // unreachable; satisfies staticcheck SA5011
 	}
 	if !loaded.ScannedAt.Equal(now) {
 		t.Errorf("ScannedAt = %v, want %v", loaded.ScannedAt, now)
@@ -113,13 +114,13 @@ func TestEqual_DifferentLengths(t *testing.T) {
 
 func TestEqual_SameFindings(t *testing.T) {
 	f := diagnosis.Finding{
-		Category:  diagnosis.CategoryCrashLoop,
-		Severity:  diagnosis.SeverityCritical,
-		EnvName:   "prod",
+		Category:   diagnosis.CategoryCrashLoop,
+		Severity:   diagnosis.SeverityCritical,
+		EnvName:    "prod",
 		ClusterCtx: "aks-prod",
-		Namespace: "default",
-		PodName:   "pod-1",
-		OneLiner:  "panic: nil pointer",
+		Namespace:  "default",
+		PodName:    "pod-1",
+		OneLiner:   "panic: nil pointer",
 	}
 	a := []diagnosis.Finding{f}
 	b := []diagnosis.Finding{f}

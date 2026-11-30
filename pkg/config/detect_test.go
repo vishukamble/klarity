@@ -483,14 +483,14 @@ var bestGuessGroupTests = []struct {
 	want    string
 }{
 	{"ravn-dev-cus", "dev-ravn"},
-	{"legacy-cluster-01", ""},       // no env keyword → no suggestion
+	{"legacy-cluster-01", ""},         // no env keyword → no suggestion
 	{"my-dev-cluster", "dev-cluster"}, // "my" is 2 chars → skipped; "cluster" is first non-skip org token
 	{"intel-prod-eus", "prod-intel"},
 	{"staging-myorg-01", "staging-myorg"},
-	{"tooling-central", ""},         // no keyword
+	{"tooling-central", ""}, // no keyword
 	{"qa-team-alpha", "qa-team"},
-	{"prod", "prod"},                // keyword only, no org token
-	{"dev-01", "dev"},               // only digits after keyword
+	{"prod", "prod"},  // keyword only, no org token
+	{"dev-01", "dev"}, // only digits after keyword
 }
 
 func TestBestGuessGroup(t *testing.T) {

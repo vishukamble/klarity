@@ -10,7 +10,6 @@ import (
 	"github.com/vishukamble/klarity/pkg/diagnosis"
 )
 
-
 // renderFooter writes the summary line.
 // envTotals maps env name → finding count.
 func renderFooter(w io.Writer, cfg *config.Config, envTotals map[string]int, startTime time.Time) {

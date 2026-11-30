@@ -56,8 +56,8 @@ type configMenuModel struct {
 	cfg             *config.Config
 	cfgPath         string
 	loadErr         error
-	changingDefault bool   // true while the inline env-list is shown
-	defCursor       int    // cursor within the default-env sub-list
+	changingDefault bool // true while the inline env-list is shown
+	defCursor       int  // cursor within the default-env sub-list
 	defEnvs         []string
 	width, height   int
 	infoMsg         string

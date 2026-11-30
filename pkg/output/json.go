@@ -61,21 +61,21 @@ type jsonSummary struct {
 
 // categoryJSONKey maps Finding categories to JSON field names.
 var categoryJSONKey = map[diagnosis.Category]string{
-	diagnosis.CategoryNodeIssue:          "node_issues",
-	diagnosis.CategoryOOMKilled:          "oom",
-	diagnosis.CategoryImagePull:          "image_pull",
-	diagnosis.CategoryCrashLoop:          "crashloop",
-	diagnosis.CategoryPending:            "pending_pods",
-	diagnosis.CategoryDeploymentRollout:  "deployments",
-	diagnosis.CategoryHPACeiling:         "hpa",
-	diagnosis.CategoryNoEndpoints:        "services_no_endpoints",
-	diagnosis.CategoryQuotaExhausted:     "quota",
-	diagnosis.CategoryPVCPending:         "pvc_pending",
-	diagnosis.CategoryJobFailed:          "jobs",
-	diagnosis.CategoryCronJobSuspended:   "cronjobs",
-	diagnosis.CategoryDaemonSetDegraded:  "daemonsets",
+	diagnosis.CategoryNodeIssue:           "node_issues",
+	diagnosis.CategoryOOMKilled:           "oom",
+	diagnosis.CategoryImagePull:           "image_pull",
+	diagnosis.CategoryCrashLoop:           "crashloop",
+	diagnosis.CategoryPending:             "pending_pods",
+	diagnosis.CategoryDeploymentRollout:   "deployments",
+	diagnosis.CategoryHPACeiling:          "hpa",
+	diagnosis.CategoryNoEndpoints:         "services_no_endpoints",
+	diagnosis.CategoryQuotaExhausted:      "quota",
+	diagnosis.CategoryPVCPending:          "pvc_pending",
+	diagnosis.CategoryJobFailed:           "jobs",
+	diagnosis.CategoryCronJobSuspended:    "cronjobs",
+	diagnosis.CategoryDaemonSetDegraded:   "daemonsets",
 	diagnosis.CategoryStatefulSetDegraded: "statefulsets",
-	diagnosis.CategoryWarningEvent:       "warning_events",
+	diagnosis.CategoryWarningEvent:        "warning_events",
 }
 
 // RenderJSON writes findings in structured JSON format to w.

@@ -247,10 +247,10 @@ func TestLevenshtein(t *testing.T) {
 		{"abc", "", 3},
 		{"", "abc", 3},
 		{"abc", "abc", 0},
-		{"data-pvc", "data-pvcc", 1},  // insertion
-		{"data-pvcc", "data-pvc", 1},  // deletion
-		{"data-pvc", "data-pvd", 1},   // substitution
-		{"data-pvc", "data-pvce", 1},  // append
+		{"data-pvc", "data-pvcc", 1}, // insertion
+		{"data-pvcc", "data-pvc", 1}, // deletion
+		{"data-pvc", "data-pvd", 1},  // substitution
+		{"data-pvc", "data-pvce", 1}, // append
 		{"abc", "xyz", 3},            // completely different
 		{"kitten", "sitting", 3},
 	}
@@ -269,12 +269,12 @@ func TestClosestPVCName(t *testing.T) {
 		target string
 		want   string
 	}{
-		{"data-pvcc", "data-pvc"},      // distance 1 → suggest
-		{"data-pv", "data-pvc"},        // distance 1 → suggest
-		{"dta-pvc", "data-pvc"},        // distance 1 → suggest
-		{"data-pvce", "data-pvc"},      // distance 1 → suggest
-		{"logs-pvd", "logs-pvc"},       // distance 1 → suggest
-		{"completely-unrelated", ""},   // distance > 2 → no suggestion
+		{"data-pvcc", "data-pvc"},    // distance 1 → suggest
+		{"data-pv", "data-pvc"},      // distance 1 → suggest
+		{"dta-pvc", "data-pvc"},      // distance 1 → suggest
+		{"data-pvce", "data-pvc"},    // distance 1 → suggest
+		{"logs-pvd", "logs-pvc"},     // distance 1 → suggest
+		{"completely-unrelated", ""}, // distance > 2 → no suggestion
 	}
 	for _, tt := range tests {
 		got := closestPVCName(tt.target, existing)

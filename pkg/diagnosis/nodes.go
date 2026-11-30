@@ -14,11 +14,11 @@ func (NodeClassifier) Classify(results ScanResults) []Finding {
 		why := classifyNodeCondition(n.Condition, n.Message)
 
 		findings = append(findings, Finding{
-			Category: CategoryNodeIssue,
-			Severity: SeverityCritical,
-			EnvName:  results.EnvName,
+			Category:   CategoryNodeIssue,
+			Severity:   SeverityCritical,
+			EnvName:    results.EnvName,
 			ClusterCtx: results.ClusterCtx,
-			OneLiner: why,
+			OneLiner:   why,
 			DetailFields: map[string]string{
 				"node_name": n.Name,
 				"condition": n.Condition,
@@ -39,7 +39,7 @@ func classifyNodeCondition(condition, message string) string {
 		if strings.Contains(lower, "container runtime") {
 			return "container runtime unresponsive — check containerd/docker on node"
 		}
-		return fmt.Sprintf("Node not ready — check: kubectl describe node <name>")
+		return "Node not ready — check: kubectl describe node <name>"
 	case "MemoryPressure":
 		return "Memory pressure — evictions likely, check node memory usage"
 	case "DiskPressure":

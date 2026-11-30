@@ -18,10 +18,10 @@ import (
 // ── Mock HTTP client ─────────────────────────────────────────────────────────
 
 type mockHTTPClient struct {
-	statusCode int
-	body       string
-	err        error
-	captured   *http.Request
+	statusCode   int
+	body         string
+	err          error
+	captured     *http.Request
 	capturedBody string
 }
 

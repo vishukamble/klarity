@@ -14,21 +14,21 @@ import (
 type Category string
 
 const (
-	CategoryNodeIssue          Category = "NodeIssue"
-	CategoryOOMKilled          Category = "OOMKilled"
-	CategoryImagePull          Category = "ImagePull"
-	CategoryCrashLoop          Category = "CrashLoop"
-	CategoryPending            Category = "Pending"
-	CategoryDeploymentRollout  Category = "DeploymentRollout"
-	CategoryHPACeiling         Category = "HPACeiling"
-	CategoryNoEndpoints        Category = "NoEndpoints"
-	CategoryQuotaExhausted     Category = "QuotaExhausted"
-	CategoryPVCPending         Category = "PVCPending"
-	CategoryJobFailed          Category = "JobFailed"
-	CategoryCronJobSuspended   Category = "CronJobSuspended"
-	CategoryDaemonSetDegraded  Category = "DaemonSetDegraded"
+	CategoryNodeIssue           Category = "NodeIssue"
+	CategoryOOMKilled           Category = "OOMKilled"
+	CategoryImagePull           Category = "ImagePull"
+	CategoryCrashLoop           Category = "CrashLoop"
+	CategoryPending             Category = "Pending"
+	CategoryDeploymentRollout   Category = "DeploymentRollout"
+	CategoryHPACeiling          Category = "HPACeiling"
+	CategoryNoEndpoints         Category = "NoEndpoints"
+	CategoryQuotaExhausted      Category = "QuotaExhausted"
+	CategoryPVCPending          Category = "PVCPending"
+	CategoryJobFailed           Category = "JobFailed"
+	CategoryCronJobSuspended    Category = "CronJobSuspended"
+	CategoryDaemonSetDegraded   Category = "DaemonSetDegraded"
 	CategoryStatefulSetDegraded Category = "StatefulSetDegraded"
-	CategoryWarningEvent       Category = "WarningEvent"
+	CategoryWarningEvent        Category = "WarningEvent"
 )
 
 // ── Severity ──────────────────────────────────────────────────────────────────
@@ -53,9 +53,9 @@ type Finding struct {
 	EnvName       string // from ScanResults.EnvName
 	ClusterCtx    string // from ScanResults.ClusterCtx
 	Namespace     string
-	PodName       string // empty for non-pod findings
-	ContainerName string // empty for pod-level findings
-	OneLiner      string // concise one-line summary; never contains ANSI codes
+	PodName       string            // empty for non-pod findings
+	ContainerName string            // empty for pod-level findings
+	OneLiner      string            // concise one-line summary; never contains ANSI codes
 	DetailFields  map[string]string // structured detail; key=field name, val=display string
 }
 

@@ -8,11 +8,11 @@ import (
 
 func TestOOMClassifier(t *testing.T) {
 	tests := []struct {
-		name     string
-		results  ScanResults
-		wantLen  int
-		wantSev  Severity
-		wantPod  string
+		name    string
+		results ScanResults
+		wantLen int
+		wantSev Severity
+		wantPod string
 	}{
 		{
 			name:    "empty input",

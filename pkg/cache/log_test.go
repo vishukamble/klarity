@@ -88,7 +88,9 @@ func TestReadLog_SkipsMalformedLines(t *testing.T) {
 	}
 	// Append garbage directly.
 	f, _ := openAppend(path)
-	f.WriteString("not valid json\n")
+	if _, err := f.WriteString("not valid json\n"); err != nil {
+		t.Fatal(err)
+	}
 	f.Close()
 
 	entries, err := ReadLog(path, 0)

@@ -15,9 +15,9 @@ import (
 type PodIssue struct {
 	Namespace        string
 	PodName          string
-	ContainerName    string    // empty for pod-level issues (Pending)
-	Reason           string    // CrashLoopBackOff | ImagePullBackOff | OOMKilled | Pending | …
-	Phase            string    // Running | Pending | Failed | Unknown
+	ContainerName    string // empty for pod-level issues (Pending)
+	Reason           string // CrashLoopBackOff | ImagePullBackOff | OOMKilled | Pending | …
+	Phase            string // Running | Pending | Failed | Unknown
 	Image            string
 	RestartCount     int32
 	Message          string    // from container waiting/terminated message

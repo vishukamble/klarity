@@ -28,12 +28,12 @@ func TestEventClassifier(t *testing.T) {
 				ClusterCtx: "prod-1",
 				Events: []kube.EventIssue{
 					{
-						Namespace:    "default",
-						ObjectName:   "web-abc",
-						ObjectKind:   "Pod",
-						Reason:       "FailedScheduling",
-						Message:      "0/3 nodes are available: insufficient memory",
-						Count:        5,
+						Namespace:     "default",
+						ObjectName:    "web-abc",
+						ObjectKind:    "Pod",
+						Reason:        "FailedScheduling",
+						Message:       "0/3 nodes are available: insufficient memory",
+						Count:         5,
 						LastTimestamp: now,
 					},
 				},

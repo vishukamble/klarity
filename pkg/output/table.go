@@ -288,7 +288,10 @@ func RenderReport(
 ) {
 	accessByCluster := indexAccess(access)
 	// Index findings by (envName, clusterCtx, category).
-	type key struct{ env, cluster string; cat diagnosis.Category }
+	type key struct {
+		env, cluster string
+		cat          diagnosis.Category
+	}
 	byKey := make(map[key][]diagnosis.Finding)
 	for _, f := range findings {
 		k := key{f.EnvName, f.ClusterCtx, f.Category}

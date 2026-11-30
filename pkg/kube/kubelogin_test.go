@@ -73,10 +73,10 @@ func TestParseKubeloginVersion(t *testing.T) {
 
 func TestKubeloginVersionAtLeast(t *testing.T) {
 	tests := []struct {
-		name                  string
-		ver                   KubeloginVersion
-		major, minor, patch   int
-		want                  bool
+		name                string
+		ver                 KubeloginVersion
+		major, minor, patch int
+		want                bool
 	}{
 		{"exact match", KubeloginVersion{0, 1, 19, ""}, 0, 1, 19, true},
 		{"older patch", KubeloginVersion{0, 1, 17, ""}, 0, 1, 19, false},

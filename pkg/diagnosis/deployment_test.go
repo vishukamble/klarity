@@ -35,8 +35,8 @@ func TestDeploymentRolloutClassifier(t *testing.T) {
 			wantFinding: true, wantSev: SeverityWarning, wantSubtype: "progress_deadline", wantInMsg: "1/4 updated, 4/4 ready",
 		},
 		{
-			name: "stuck rollout with nothing ready is critical",
-			dep: kube.DeploymentIssue{DeploymentName: "api", DesiredReplicas: 2, ProgressDeadlineExceeded: true},
+			name:        "stuck rollout with nothing ready is critical",
+			dep:         kube.DeploymentIssue{DeploymentName: "api", DesiredReplicas: 2, ProgressDeadlineExceeded: true},
 			wantFinding: true, wantSev: SeverityCritical, wantSubtype: "progress_deadline", wantInMsg: "0/2 ready",
 		},
 		{

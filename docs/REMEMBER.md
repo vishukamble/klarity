@@ -64,6 +64,8 @@
 - [x] **v1.2.0 read-only transport** — `pkg/kube/readonly.go`, installed via `rest.Config.Wrap` in `BuildRestConfig`; `api_timeout_seconds` (default 30); multi-path `$KUBECONFIG`
 - [x] **v1.2.0 `klarity rbac`** — `cmd/rbac.go` + `pkg/output/rbac.go`; ClusterRole generated from `kube.RequiredPermissions`
 - [x] **v1.2.0 DeploymentRollout classifier** — `pkg/diagnosis/deployment.go`; ReplicaFailure / ProgressDeadlineExceeded / 0 ready
+- [x] **CI** — `.github/workflows/ci.yml` (gofmt, tidy, build, vet, race tests, golangci-lint v1.61.0, goreleaser snapshot); release.yml tests before publishing
+- [x] **Website v1.2.0** — `website/index.html`: coverage in hero demo, v1.2.0 "What's new" (v1.1.x collapsed in `<details>`), Access & RBAC + Settings command groups, OG/Twitter meta
 - [x] **v1.2.0 uninstall confirm** — `cmd/uninstall.go` plan→confirm→execute; `--yes`; refuses without TTY
 - [x] **v1.1.4 cache UX** — `--rescan` flag forces fresh scan (bypasses cache); 5-min TTL auto-expires stale cache; footer "Next scan in X" removed; cached banner → "(from Xs ago · --rescan to force fresh)"; 3 new tests
 

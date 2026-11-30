@@ -37,8 +37,8 @@ type ScanMeta struct {
 // ── Slack Block Kit types ────────────────────────────────────────────────────
 
 type slackBlock struct {
-	Type string      `json:"type"`
-	Text *slackText  `json:"text,omitempty"`
+	Type string     `json:"type"`
+	Text *slackText `json:"text,omitempty"`
 }
 
 type slackText struct {

@@ -9,8 +9,8 @@ import (
 type imagePullSubtype string
 
 const (
-	imagePullAuth     imagePullSubtype = "auth_error"      // 401/403 — credential issue
-	imagePullTag      imagePullSubtype = "tag_not_found"   // manifest unknown — bad tag
+	imagePullAuth     imagePullSubtype = "auth_error"           // 401/403 — credential issue
+	imagePullTag      imagePullSubtype = "tag_not_found"        // manifest unknown — bad tag
 	imagePullRegistry imagePullSubtype = "registry_unreachable" // timeout/connection refused
 	imagePullUnknown  imagePullSubtype = "unknown"
 )

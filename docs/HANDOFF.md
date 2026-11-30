@@ -11,6 +11,13 @@ All core features implemented. Access coverage + read-only transport shipped (v1
 - **TUI "Edit groupings" path** — `cmd/init_tui.go` shows "edit not yet available" when user presses `e` in phase 0. Wire up `runFallbackPath` (kept in `cmd/init.go`) as the edit path, or implement inline editing in the TUI.
 - **Live-cluster smoke test of v1.2.0** — coverage output verified only with fake clientsets + httptest. Run against a real cluster with an expired token and a namespace-scoped user.
 
+### CI (added after v1.2.0)
+
+- `.github/workflows/ci.yml` runs on push to main + PRs: gofmt check, `go mod tidy` diff check, build, vet, `go test -race`, binary smoke test, golangci-lint v1.61.0, goreleaser snapshot.
+- `release.yml` now runs vet + race tests before goreleaser.
+- Whole codebase gofmt'd; lint baseline is clean (`runFallbackPath` has `//nolint:unused`, kept on purpose).
+- Local lint: `wsl.exe -e sh -c 'cd /mnt/c/Users/vishu/PycharmProjects/klarity && ~/go/bin/golangci-lint run ./...'`
+
 ### Ideas (not started)
 
 - Exit code for CI: e.g. `--fail-on partial|failed` so pipelines fail when coverage is incomplete (today exit code is 0 regardless).

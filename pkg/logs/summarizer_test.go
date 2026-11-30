@@ -7,8 +7,8 @@ import (
 
 func TestSummarize(t *testing.T) {
 	tests := []struct {
-		name     string
-		logs     string
+		name         string
+		logs         string
 		wantContains string // non-empty: result must contain this substring
 		wantExact    string // non-empty: result must equal this exactly
 	}{
@@ -115,18 +115,18 @@ panic: nil pointer dereference`,
 
 		// ── Go structured log — "command failed" ─────────────────────────────────
 		{
-			name: "go structured log multiple missing flags",
-			logs: `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag, service-account-key-file is a required flag, --service-account-signing-key-file and --service-account-issuer are required flags]"`,
+			name:      "go structured log multiple missing flags",
+			logs:      `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag, service-account-key-file is a required flag, --service-account-signing-key-file and --service-account-issuer are required flags]"`,
 			wantExact: "command failed: service-account-issuer is a required flag (and 2 more)",
 		},
 		{
-			name: "go structured log two missing flags",
-			logs: `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag, service-account-key-file is a required flag]"`,
+			name:      "go structured log two missing flags",
+			logs:      `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag, service-account-key-file is a required flag]"`,
 			wantExact: "command failed: service-account-issuer is a required flag (and 1 more)",
 		},
 		{
-			name: "go structured log single missing flag",
-			logs: `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag]"`,
+			name:      "go structured log single missing flag",
+			logs:      `E0323 14:37:32.618930  1 run.go:74] "command failed" err="[service-account-issuer is a required flag]"`,
 			wantExact: "command failed: service-account-issuer is a required flag",
 		},
 
@@ -191,13 +191,13 @@ the final message
 			wantContains: "the final message",
 		},
 		{
-			name: "fallback strips trailing blank lines",
-			logs: "line one\nline two\n\n\n",
+			name:      "fallback strips trailing blank lines",
+			logs:      "line one\nline two\n\n\n",
 			wantExact: "line two",
 		},
 		{
-			name: "single line log",
-			logs: "Server running on port 8080",
+			name:      "single line log",
+			logs:      "Server running on port 8080",
 			wantExact: "Server running on port 8080",
 		},
 	}

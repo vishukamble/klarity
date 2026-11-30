@@ -68,12 +68,12 @@ func (HPAClassifier) Classify(results ScanResults) []Finding {
 		}
 
 		findings = append(findings, Finding{
-			Category:   CategoryHPACeiling,
-			Severity:   severity,
-			EnvName:    results.EnvName,
-			ClusterCtx: results.ClusterCtx,
-			Namespace:  h.Namespace,
-			OneLiner:   oneLiner,
+			Category:     CategoryHPACeiling,
+			Severity:     severity,
+			EnvName:      results.EnvName,
+			ClusterCtx:   results.ClusterCtx,
+			Namespace:    h.Namespace,
+			OneLiner:     oneLiner,
 			DetailFields: detail,
 		})
 	}

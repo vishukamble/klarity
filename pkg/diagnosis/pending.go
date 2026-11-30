@@ -17,7 +17,7 @@ type pendingSubtype string
 const (
 	pendingInsufficientCPU    pendingSubtype = "insufficient_cpu"
 	pendingInsufficientMemory pendingSubtype = "insufficient_memory"
-	pendingUnschedulable      pendingSubtype = "unschedulable"   // taint/affinity/node selector
+	pendingUnschedulable      pendingSubtype = "unschedulable" // taint/affinity/node selector
 	pendingPVCNotBound        pendingSubtype = "pvc_not_bound"
 	pendingUnknown            pendingSubtype = "unknown"
 )

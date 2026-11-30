@@ -11,11 +11,11 @@ import (
 // DaemonSetIssue describes a DaemonSet that has fewer ready pods than desired,
 // or has misscheduled pods.
 type DaemonSetIssue struct {
-	Namespace        string
-	DaemonSetName    string
-	Desired          int32
-	Ready            int32
-	Misscheduled     int32
+	Namespace     string
+	DaemonSetName string
+	Desired       int32
+	Ready         int32
+	Misscheduled  int32
 }
 
 // ListUnhealthyDaemonSets returns DaemonSets in namespace whose ready count

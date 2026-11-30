@@ -9,8 +9,8 @@ import (
 
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
-	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 	"k8s.io/client-go/tools/clientcmd"
+	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 
 	"github.com/vishukamble/klarity/pkg/config"
 	"github.com/vishukamble/klarity/pkg/kube"
@@ -125,6 +125,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 // runFallbackPath handles manual env-naming when the user wants full control
 // over cluster assignments. Kept for future use as an "Edit groupings" path.
+//
+//nolint:unused // intentionally retained until the TUI "Edit groupings" path is wired up (see HANDOFF.md)
 func runFallbackPath(allContexts []string, defaults *config.Config) (*config.Config, error) {
 	fmt.Printf("Found %d cluster", len(allContexts))
 	if len(allContexts) != 1 {
@@ -309,11 +311,6 @@ func sortStrings(ss []string) {
 			ss[j], ss[j-1] = ss[j-1], ss[j]
 		}
 	}
-}
-
-// printBar prints a visual separator line.
-func printBar() {
-	fmt.Println("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
 }
 
 // assignClusters returns the cluster selection for an environment.

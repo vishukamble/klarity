@@ -199,4 +199,3 @@ func BuildClientsetWithOptions(kubeconfigPath, contextName string, opts ClientOp
 	}
 	return cs, nil
 }
-
