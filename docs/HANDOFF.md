@@ -8,6 +8,7 @@ All core features implemented. Access coverage + read-only transport shipped (v1
 
 ### High priority
 
+- **Release RolloutRisk** — on main, unreleased (CHANGELOG "Unreleased"). Bump to 1.3.0, tag, and add it to the website "What's new" section.
 - **TUI "Edit groupings" path** — `cmd/init_tui.go` shows "edit not yet available" when user presses `e` in phase 0. Wire up `runFallbackPath` (kept in `cmd/init.go`) as the edit path, or implement inline editing in the TUI.
 - **Live-cluster smoke test of v1.2.0** — coverage output verified only with fake clientsets + httptest. Run against a real cluster with an expired token and a namespace-scoped user.
 

@@ -53,9 +53,10 @@ type Settings struct {
 	ExcludeCompletedJobs bool     `yaml:"exclude_completed_jobs"`
 	DefaultNsExclude     []string `yaml:"default_ns_exclude"`
 	DefaultEnv           string   `yaml:"default_env,omitempty"`
-	APIQps               float32  `yaml:"api_qps,omitempty"`             // default 50
-	APIBurst             int      `yaml:"api_burst,omitempty"`           // default 100
-	APITimeoutSeconds    int      `yaml:"api_timeout_seconds,omitempty"` // per-request timeout; default 30
+	APIQps               float32  `yaml:"api_qps,omitempty"`              // default 50
+	APIBurst             int      `yaml:"api_burst,omitempty"`            // default 100
+	APITimeoutSeconds    int      `yaml:"api_timeout_seconds,omitempty"`  // per-request timeout; default 30
+	DisableRolloutRisk   bool     `yaml:"disable_rollout_risk,omitempty"` // skip the readiness-probe rollout-risk check
 }
 
 // Slack auth modes.

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `RolloutRisk` category (Info): flags Deployments whose serving containers (ones that declare a `containerPort`) have no readiness probe. Kubernetes reports these rollouts as successful while new pods take traffic before the app can answer. Reuses the existing Deployment list, so there are no extra API calls. Not sent to Slack. Opt out with `settings.disable_rollout_risk: true`; filter with `--category rollout-risk`
+
 ## v1.2.0 — 2026-11-29
 
 ### Added

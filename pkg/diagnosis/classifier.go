@@ -20,6 +20,7 @@ const (
 	CategoryCrashLoop           Category = "CrashLoop"
 	CategoryPending             Category = "Pending"
 	CategoryDeploymentRollout   Category = "DeploymentRollout"
+	CategoryRolloutRisk         Category = "RolloutRisk"
 	CategoryHPACeiling          Category = "HPACeiling"
 	CategoryNoEndpoints         Category = "NoEndpoints"
 	CategoryQuotaExhausted      Category = "QuotaExhausted"
@@ -70,18 +71,19 @@ type ScanResults struct {
 	ClusterCtx string
 
 	// Scanner outputs — all flat; Namespace field on each item identifies scope.
-	Nodes        []kube.NodeIssue
-	Pods         []kube.PodIssue
-	Deployments  []kube.DeploymentIssue
-	HPAs         []kube.HPAIssue
-	Services     []kube.ServiceIssue
-	Events       []kube.EventIssue
-	Quotas       []kube.QuotaIssue
-	PVCs         []kube.PVCIssue
-	DaemonSets   []kube.DaemonSetIssue
-	StatefulSets []kube.StatefulSetIssue
-	Jobs         []kube.JobIssue
-	CronJobs     []kube.CronJobIssue
+	Nodes           []kube.NodeIssue
+	Pods            []kube.PodIssue
+	Deployments     []kube.DeploymentIssue
+	DeploymentRisks []kube.DeploymentRisk // healthy now, but next rollout can drop traffic
+	HPAs            []kube.HPAIssue
+	Services        []kube.ServiceIssue
+	Events          []kube.EventIssue
+	Quotas          []kube.QuotaIssue
+	PVCs            []kube.PVCIssue
+	DaemonSets      []kube.DaemonSetIssue
+	StatefulSets    []kube.StatefulSetIssue
+	Jobs            []kube.JobIssue
+	CronJobs        []kube.CronJobIssue
 
 	// AllPVCNames maps namespace → list of all PVC names in that namespace.
 	// Used by PendingClassifier to detect missing PVC references.

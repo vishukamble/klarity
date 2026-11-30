@@ -290,6 +290,7 @@ func buildClassifiers() []diagnosis.Classifier {
 		diagnosis.CrashLoopClassifier{},
 		diagnosis.PendingClassifier{},
 		diagnosis.DeploymentRolloutClassifier{},
+		diagnosis.RolloutRiskClassifier{},
 		diagnosis.HPAClassifier{},
 		diagnosis.NoEndpointsClassifier{},
 		diagnosis.QuotaClassifier{},
@@ -534,7 +535,10 @@ func scanCluster(
 				}
 			}
 
-			deployments, err := kube.ListUnhealthyDeployments(ctx, cs, ns)
+			deployments, deployRisks, err := kube.ScanDeployments(ctx, cs, ns)
+			if cfg.Settings.DisableRolloutRisk {
+				deployRisks = nil
+			}
 			rec.Record(kube.ResDeployments, ns, err)
 			hpas, err := kube.ListUnhealthyHPAs(ctx, cs, ns)
 			rec.Record(kube.ResHPAs, ns, err)
@@ -566,6 +570,7 @@ func scanCluster(
 			nsMu.Lock()
 			results.Pods = append(results.Pods, pods...)
 			results.Deployments = append(results.Deployments, deployments...)
+			results.DeploymentRisks = append(results.DeploymentRisks, deployRisks...)
 			results.HPAs = append(results.HPAs, hpas...)
 			results.Services = append(results.Services, services...)
 			results.Events = append(results.Events, events...)
@@ -704,31 +709,34 @@ func filterByCategory(findings []diagnosis.Finding, set map[diagnosis.Category]b
 
 // categoryAliases maps short CLI names → diagnosis.Category.
 var categoryAliases = map[string]diagnosis.Category{
-	"node":        diagnosis.CategoryNodeIssue,
-	"nodes":       diagnosis.CategoryNodeIssue,
-	"oom":         diagnosis.CategoryOOMKilled,
-	"oomkilled":   diagnosis.CategoryOOMKilled,
-	"imagepull":   diagnosis.CategoryImagePull,
-	"image":       diagnosis.CategoryImagePull,
-	"crashloop":   diagnosis.CategoryCrashLoop,
-	"crash":       diagnosis.CategoryCrashLoop,
-	"pending":     diagnosis.CategoryPending,
-	"deployment":  diagnosis.CategoryDeploymentRollout,
-	"deployments": diagnosis.CategoryDeploymentRollout,
-	"rollout":     diagnosis.CategoryDeploymentRollout,
-	"hpa":         diagnosis.CategoryHPACeiling,
-	"noendpoints": diagnosis.CategoryNoEndpoints,
-	"endpoints":   diagnosis.CategoryNoEndpoints,
-	"quota":       diagnosis.CategoryQuotaExhausted,
-	"pvc":         diagnosis.CategoryPVCPending,
-	"job":         diagnosis.CategoryJobFailed,
-	"jobs":        diagnosis.CategoryJobFailed,
-	"cronjob":     diagnosis.CategoryCronJobSuspended,
-	"cronjobs":    diagnosis.CategoryCronJobSuspended,
-	"daemonset":   diagnosis.CategoryDaemonSetDegraded,
-	"statefulset": diagnosis.CategoryStatefulSetDegraded,
-	"event":       diagnosis.CategoryWarningEvent,
-	"events":      diagnosis.CategoryWarningEvent,
+	"node":         diagnosis.CategoryNodeIssue,
+	"nodes":        diagnosis.CategoryNodeIssue,
+	"oom":          diagnosis.CategoryOOMKilled,
+	"oomkilled":    diagnosis.CategoryOOMKilled,
+	"imagepull":    diagnosis.CategoryImagePull,
+	"image":        diagnosis.CategoryImagePull,
+	"crashloop":    diagnosis.CategoryCrashLoop,
+	"crash":        diagnosis.CategoryCrashLoop,
+	"pending":      diagnosis.CategoryPending,
+	"deployment":   diagnosis.CategoryDeploymentRollout,
+	"deployments":  diagnosis.CategoryDeploymentRollout,
+	"rollout":      diagnosis.CategoryDeploymentRollout,
+	"rollout-risk": diagnosis.CategoryRolloutRisk,
+	"risk":         diagnosis.CategoryRolloutRisk,
+	"readiness":    diagnosis.CategoryRolloutRisk,
+	"hpa":          diagnosis.CategoryHPACeiling,
+	"noendpoints":  diagnosis.CategoryNoEndpoints,
+	"endpoints":    diagnosis.CategoryNoEndpoints,
+	"quota":        diagnosis.CategoryQuotaExhausted,
+	"pvc":          diagnosis.CategoryPVCPending,
+	"job":          diagnosis.CategoryJobFailed,
+	"jobs":         diagnosis.CategoryJobFailed,
+	"cronjob":      diagnosis.CategoryCronJobSuspended,
+	"cronjobs":     diagnosis.CategoryCronJobSuspended,
+	"daemonset":    diagnosis.CategoryDaemonSetDegraded,
+	"statefulset":  diagnosis.CategoryStatefulSetDegraded,
+	"event":        diagnosis.CategoryWarningEvent,
+	"events":       diagnosis.CategoryWarningEvent,
 }
 
 // parseCategoryFilter converts "oom,crashloop" → set of Category values.

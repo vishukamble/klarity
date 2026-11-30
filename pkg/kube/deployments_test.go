@@ -174,3 +174,90 @@ func TestListUnhealthyDeployments_StuckRolloutAllReady(t *testing.T) {
 		t.Fatalf("want stuck rollout reported, got %+v", issues)
 	}
 }
+
+func withContainers(d *appsv1.Deployment, cs ...corev1.Container) *appsv1.Deployment {
+	d.Spec.Template.Spec.Containers = cs
+	return d
+}
+
+func servingContainer(name string, readiness bool) corev1.Container {
+	c := corev1.Container{Name: name, Ports: []corev1.ContainerPort{{ContainerPort: 8080}}}
+	if readiness {
+		c.ReadinessProbe = &corev1.Probe{}
+	}
+	return c
+}
+
+func TestDeploymentRisk(t *testing.T) {
+	tests := []struct {
+		name    string
+		dep     *appsv1.Deployment
+		want    bool
+		missing []string
+	}{
+		{"serving container without probe", withContainers(healthyDeployment("api", "ns", 3),
+			servingContainer("api", false)), true, []string{"api"}},
+		{"serving container with probe", withContainers(healthyDeployment("api", "ns", 3),
+			servingContainer("api", true)), false, nil},
+		{"worker without ports is skipped", withContainers(healthyDeployment("worker", "ns", 3),
+			corev1.Container{Name: "worker"}), false, nil},
+		{"only the serving container is reported", withContainers(healthyDeployment("api", "ns", 2),
+			servingContainer("api", true), servingContainer("metrics", false), corev1.Container{Name: "log-shipper"}),
+			true, []string{"metrics"}},
+		{"scaled to zero is skipped", withContainers(healthyDeployment("api", "ns", 0),
+			servingContainer("api", false)), false, nil},
+		{"nil replicas defaults to one", func() *appsv1.Deployment {
+			d := withContainers(healthyDeployment("api", "ns", 1), servingContainer("api", false))
+			d.Spec.Replicas = nil
+			return d
+		}(), true, []string{"api"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			r, ok := deploymentRisk(*tc.dep)
+			if ok != tc.want {
+				t.Fatalf("ok = %v, want %v", ok, tc.want)
+			}
+			if !ok {
+				return
+			}
+			if len(r.ContainersWithoutReadiness) != len(tc.missing) {
+				t.Fatalf("missing = %v, want %v", r.ContainersWithoutReadiness, tc.missing)
+			}
+			for i := range tc.missing {
+				if r.ContainersWithoutReadiness[i] != tc.missing[i] {
+					t.Errorf("missing[%d] = %q, want %q", i, r.ContainersWithoutReadiness[i], tc.missing[i])
+				}
+			}
+			if r.Replicas < 1 || r.DeploymentName == "" || r.Namespace != "ns" {
+				t.Errorf("bad risk metadata: %+v", r)
+			}
+		})
+	}
+}
+
+func TestScanDeployments_IssuesAndRisksFromOneList(t *testing.T) {
+	cs := fake.NewSimpleClientset(
+		withContainers(healthyDeployment("risky", "ns", 3), servingContainer("app", false)),
+		withContainers(unhealthyDeployment("broken", "ns", 3, 1, 2), servingContainer("app", true)),
+	)
+	issues, risks, err := ScanDeployments(context.Background(), cs, "ns")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(issues) != 1 || issues[0].DeploymentName != "broken" {
+		t.Errorf("issues = %+v, want only broken", issues)
+	}
+	if len(risks) != 1 || risks[0].DeploymentName != "risky" {
+		t.Errorf("risks = %+v, want only risky", risks)
+	}
+	lists := 0
+	for _, a := range cs.Actions() {
+		if a.GetVerb() == "list" {
+			lists++
+		}
+	}
+	if lists != 1 {
+		t.Errorf("want 1 list call, got %d", lists)
+	}
+}

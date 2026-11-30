@@ -197,6 +197,14 @@ var categorySpecs = map[diagnosis.Category]catSpec{
 			return []string{f.Namespace, detailOr(f, "deployment", "-"), ready, wrapText(f.OneLiner, wrapWidth)}
 		},
 	},
+	diagnosis.CategoryRolloutRisk: {
+		icon:    "🎲",
+		label:   "Rollout Risk",
+		headers: []string{"Namespace", "Deployment", "Containers", "Why"},
+		rowFn: func(f diagnosis.Finding) []string {
+			return []string{f.Namespace, detailOr(f, "deployment", "-"), detailOr(f, "containers", "-"), wrapText(f.OneLiner, wrapWidth)}
+		},
+	},
 	diagnosis.CategoryWarningEvent: {
 		icon:    "⚠️ ",
 		label:   "Warning Events",
@@ -272,6 +280,7 @@ var categoryOrder = []diagnosis.Category{
 	diagnosis.CategoryDaemonSetDegraded,
 	diagnosis.CategoryStatefulSetDegraded,
 	diagnosis.CategoryWarningEvent,
+	diagnosis.CategoryRolloutRisk,
 }
 
 // ── Main renderer ─────────────────────────────────────────────────────────────

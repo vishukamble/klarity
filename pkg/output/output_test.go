@@ -583,3 +583,49 @@ func TestHPARow_ZeroTarget(t *testing.T) {
 		t.Errorf("CPU cell %q must not contain Inf", cell)
 	}
 }
+
+func rolloutRiskFinding(env, cluster string) diagnosis.Finding {
+	return diagnosis.Finding{
+		Category:   diagnosis.CategoryRolloutRisk,
+		Severity:   diagnosis.SeverityInfo,
+		EnvName:    env,
+		ClusterCtx: cluster,
+		Namespace:  "shop",
+		OneLiner:   "no readiness probe — rollouts send traffic to pods before they are ready",
+		DetailFields: map[string]string{
+			"object_kind": "Deployment",
+			"deployment":  "checkout",
+			"containers":  "app",
+		},
+	}
+}
+
+func TestRenderReport_RolloutRiskRenderedLast(t *testing.T) {
+	cfg := makeConfig(prodEnv("prod-ctx"))
+	findings := []diagnosis.Finding{
+		rolloutRiskFinding("prod", "prod-ctx"),
+		oomFinding("prod", "prod-ctx", "shop", "api-1"),
+	}
+	var buf bytes.Buffer
+	RenderReport(&buf, findings, cfg, time.Now(), nil)
+	out := buf.String()
+	risk := strings.Index(out, "Rollout Risk")
+	oom := strings.Index(out, "OOM")
+	if risk < 0 || !strings.Contains(out, "checkout") {
+		t.Fatalf("rollout risk section missing:\n%s", out)
+	}
+	if oom < 0 || risk < oom {
+		t.Errorf("rollout risk should render after real issues (risk=%d oom=%d)", risk, oom)
+	}
+}
+
+func TestRenderJSON_RolloutRiskKey(t *testing.T) {
+	cfg := makeConfig(prodEnv("prod-ctx"))
+	var buf bytes.Buffer
+	if err := RenderJSON([]diagnosis.Finding{rolloutRiskFinding("prod", "prod-ctx")}, &buf, cfg, time.Now(), nil); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"rollout_risks"`) {
+		t.Errorf("JSON missing rollout_risks key:\n%s", buf.String())
+	}
+}

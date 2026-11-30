@@ -101,6 +101,7 @@ klarity --output json | jq '.summary'
 | **Services** | No matching endpoints (selector mismatch) |
 | **HPAs** | At max replicas, metric overshoot, missing targets |
 | **Deployments** | Stuck rollouts (progress deadline exceeded), pod creation blocked by quota/admission (`ReplicaFailure`), zero ready replicas |
+| **Rollout risk** | Serving containers with no readiness probe. Pods get traffic before they can answer, while Kubernetes still reports the rollout as successful (Info; not sent to Slack; `settings.disable_rollout_risk: true` to turn off) |
 | **Jobs / CronJobs** | Failed jobs, suspended CronJobs, deadline exceeded |
 | **PVCs** | Stuck in Pending, missing PVC references with typo suggestions |
 | **Nodes** | NotReady, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable |

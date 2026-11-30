@@ -67,6 +67,7 @@ var categoryJSONKey = map[diagnosis.Category]string{
 	diagnosis.CategoryCrashLoop:           "crashloop",
 	diagnosis.CategoryPending:             "pending_pods",
 	diagnosis.CategoryDeploymentRollout:   "deployments",
+	diagnosis.CategoryRolloutRisk:         "rollout_risks",
 	diagnosis.CategoryHPACeiling:          "hpa",
 	diagnosis.CategoryNoEndpoints:         "services_no_endpoints",
 	diagnosis.CategoryQuotaExhausted:      "quota",

@@ -4,8 +4,8 @@
 
 ## Current State
 
-**Last updated:** 2026-11-29
-**Last session focus:** credentials/RBAC coverage, read-only transport, `klarity rbac`, Deployment rollout classifier, uninstall confirm — v1.2.0
+**Last updated:** 2026-11-30
+**Last session focus:** RolloutRisk classifier (no readiness probe on serving containers) — unreleased
 **Build status:** `go build` ✅ | `go vet` ✅ | `go test` ✅ (all pass)
 
 ## Feature Tracker
@@ -64,6 +64,7 @@
 - [x] **v1.2.0 read-only transport** — `pkg/kube/readonly.go`, installed via `rest.Config.Wrap` in `BuildRestConfig`; `api_timeout_seconds` (default 30); multi-path `$KUBECONFIG`
 - [x] **v1.2.0 `klarity rbac`** — `cmd/rbac.go` + `pkg/output/rbac.go`; ClusterRole generated from `kube.RequiredPermissions`
 - [x] **v1.2.0 DeploymentRollout classifier** — `pkg/diagnosis/deployment.go`; ReplicaFailure / ProgressDeadlineExceeded / 0 ready
+- [x] **RolloutRisk classifier** (unreleased) — `pkg/diagnosis/rolloutrisk.go`; `kube.ScanDeployments` returns issues + `DeploymentRisk` from one List; Info severity, rendered last, excluded from Slack; `settings.disable_rollout_risk`
 - [x] **CI** — `.github/workflows/ci.yml` (gofmt, tidy, build, vet, race tests, golangci-lint v1.61.0, goreleaser snapshot); release.yml tests before publishing
 - [x] **Website v1.2.0** — `website/index.html`: coverage in hero demo, v1.2.0 "What's new" (v1.1.x collapsed in `<details>`), Access & RBAC + Settings command groups, OG/Twitter meta
 - [x] **v1.2.0 uninstall confirm** — `cmd/uninstall.go` plan→confirm→execute; `--yes`; refuses without TTY
@@ -114,6 +115,7 @@
 39. Cache stores `Access` (omitempty); "Still current" requires `cache.Equal` AND `cache.AccessEqual` (ignores message text).
 40. DeploymentRolloutClassifier skips partial unavailability (pod classifiers cover it), desired=0, and paused deployments.
 41. Go is only installed in WSL on the dev machine: `wsl.exe -e sh -c 'cd /mnt/c/Users/vishu/PycharmProjects/klarity && go build -o /tmp/klarity . && go vet ./... && go test ./...'`.
+42. RolloutRisk flags only containers that declare a `containerPort` (workers and sidecars without ports get no Service traffic). preStop is deliberately not checked: too noisy, and absent on most healthy workloads. Excluded from `klarity slack send` via `withoutCategory`, because it is about the next deploy, not current breakage.
 
 ## Known Issues / Blockers
 

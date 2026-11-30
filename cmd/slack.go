@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/vishukamble/klarity/pkg/config"
+	"github.com/vishukamble/klarity/pkg/diagnosis"
 	"github.com/vishukamble/klarity/pkg/notifications"
 	"github.com/vishukamble/klarity/pkg/output"
 )
@@ -206,6 +207,9 @@ func runSlackSend(_ *cobra.Command, _ []string) error {
 	defer cancel()
 
 	findings, access := gatherFindings(ctx, cfg, buildClassifiers(), nil, nil)
+	// Rollout risks are about the next deploy, not something broken now — keep
+	// them out of alerts. They still show in the terminal and JSON output.
+	findings = withoutCategory(findings, diagnosis.CategoryRolloutRisk)
 	gaps := output.CoverageGapLines(access)
 
 	// Only skip the post when the scan was genuinely clean. If any cluster
@@ -231,4 +235,15 @@ func runSlackSend(_ *cobra.Command, _ []string) error {
 	envCount := len(cfg.Environments)
 	fmt.Printf("✅ Posted to Slack — %d issues across %d environment(s)\n", len(findings), envCount)
 	return nil
+}
+
+// withoutCategory returns findings minus those in category c.
+func withoutCategory(findings []diagnosis.Finding, c diagnosis.Category) []diagnosis.Finding {
+	out := findings[:0:0]
+	for _, f := range findings {
+		if f.Category != c {
+			out = append(out, f)
+		}
+	}
+	return out
 }
