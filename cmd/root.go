@@ -46,7 +46,7 @@ var (
 // ── Root command ──────────────────────────────────────────────────────────────
 
 // Version is the CLI version string, set here for --version flag.
-const Version = "1.1.4"
+const Version = "1.2.0"
 
 // cacheTTLMinutes is the maximum age of a cache hit before it is treated as a miss.
 const cacheTTLMinutes = 5
@@ -239,12 +239,12 @@ func runScan(cmd *cobra.Command, args []string) error {
 			// Show cached results instantly with hint to force fresh.
 			ageStr := formatCacheAge(cache.Age(cachedData))
 			fmt.Printf("(from %s ago · --rescan to force fresh)\n\n", ageStr)
-			output.RenderReport(os.Stdout, cachedData.Findings, cfg, cachedData.ScannedAt, nil)
+			output.RenderReport(os.Stdout, cachedData.Findings, cfg, cachedData.ScannedAt, cachedData.Access)
 
 			// Background scan.
 			type bgResult struct {
 				findings []diagnosis.Finding
-				errs     []string
+				access   []kube.ClusterAccess
 			}
 			ch := make(chan bgResult, 1)
 			go func() {
@@ -259,18 +259,18 @@ func runScan(cmd *cobra.Command, args []string) error {
 
 			// Write fresh cache and log.
 			scanTime := time.Now()
-			newCache := &cache.Cache{ScannedAt: scanTime, Findings: r.findings}
+			newCache := &cache.Cache{ScannedAt: scanTime, Findings: r.findings, Access: r.access}
 			_ = cache.Save(cachePath, newCache)
 			_ = cache.AppendLog(logPath, buildLogEntry(r.findings, scanTime))
 
-			if cache.Equal(cachedData.Findings, r.findings) {
+			if cache.Equal(cachedData.Findings, r.findings) && cache.AccessEqual(cachedData.Access, r.access) {
 				fmt.Printf("\n✓ Still current (verified at %s)\n", scanTime.Format("15:04:05"))
 			} else {
 				clearScreen()
-				output.RenderReport(os.Stdout, r.findings, cfg, scanTime, r.errs)
+				output.RenderReport(os.Stdout, r.findings, cfg, scanTime, r.access)
 			}
 
-					return nil
+			return nil
 		}
 	}
 
@@ -289,6 +289,7 @@ func buildClassifiers() []diagnosis.Classifier {
 		diagnosis.ImagePullClassifier{},
 		diagnosis.CrashLoopClassifier{},
 		diagnosis.PendingClassifier{},
+		diagnosis.DeploymentRolloutClassifier{},
 		diagnosis.HPAClassifier{},
 		diagnosis.NoEndpointsClassifier{},
 		diagnosis.QuotaClassifier{},
@@ -303,23 +304,29 @@ func buildClassifiers() []diagnosis.Classifier {
 }
 
 // gatherFindings runs the parallel scan across all clusters and returns the
-// combined findings and non-fatal error strings. It does not render or write
-// anything — that is the caller's responsibility.
+// combined findings plus one ClusterAccess per cluster describing what could
+// and could not be read. It does not render or write anything — that is the
+// caller's responsibility.
 func gatherFindings(
 	ctx context.Context,
 	cfg *config.Config,
 	classifiers []diagnosis.Classifier,
 	nsInclude []string,
 	nsExclude []string,
-) ([]diagnosis.Finding, []string) {
+) ([]diagnosis.Finding, []kube.ClusterAccess) {
 	var mu sync.Mutex
 	var allFindings []diagnosis.Finding
-	var scanErrors []string
+	var access []kube.ClusterAccess
 
 	kubeconfigPath := kube.DefaultKubeconfigPath()
 	limit := cfg.Settings.ParallelClusters
 	if limit < 1 {
 		limit = 1
+	}
+	opts := kube.ClientOptions{
+		QPS:     cfg.Settings.APIQps,
+		Burst:   cfg.Settings.APIBurst,
+		Timeout: time.Duration(cfg.Settings.APITimeoutSeconds) * time.Second,
 	}
 	sem := make(chan struct{}, limit)
 	var wg sync.WaitGroup
@@ -338,25 +345,33 @@ func gatherFindings(
 				}
 				defer func() { <-sem }()
 
-				cs, err := kube.BuildClientsetWithRateLimit(kubeconfigPath, cluster.Context,
-					cfg.Settings.APIQps, cfg.Settings.APIBurst)
+				var findings []diagnosis.Finding
+				var report kube.ClusterAccess
+				cs, err := kube.BuildClientsetWithOptions(kubeconfigPath, cluster.Context, opts)
 				if err != nil {
-					mu.Lock()
-					scanErrors = append(scanErrors, fmt.Sprintf("[%s/%s] %v", env.Name, cluster.Context, err))
-					mu.Unlock()
-					return
+					rec := kube.NewAccessRecorder(env.Name, cluster.Context)
+					rec.Fail("kubeconfig", err)
+					report = rec.Report()
+				} else {
+					findings, report = scanCluster(ctx, cfg, env, cluster, cs, classifiers, nsInclude, nsExclude)
 				}
-				findings, errs := scanCluster(ctx, cfg, env, cluster, cs, classifiers, nsInclude, nsExclude)
 				mu.Lock()
 				allFindings = append(allFindings, findings...)
-				scanErrors = append(scanErrors, errs...)
+				access = append(access, report)
 				mu.Unlock()
 			}()
 		}
 	}
 	wg.Wait()
 
-	return allFindings, scanErrors
+	// Stable order for rendering and cache comparison.
+	sort.Slice(access, func(i, j int) bool {
+		if access[i].EnvName != access[j].EnvName {
+			return access[i].EnvName < access[j].EnvName
+		}
+		return access[i].ClusterCtx < access[j].ClusterCtx
+	})
+	return allFindings, access
 }
 
 // buildLogEntry builds a cache.LogEntry from a completed scan.
@@ -386,7 +401,7 @@ func doScan(
 ) error {
 	startTime := time.Now()
 
-	allFindings, scanErrors := gatherFindings(ctx, cfg, classifiers, nsInclude, nsExclude)
+	allFindings, access := gatherFindings(ctx, cfg, classifiers, nsInclude, nsExclude)
 
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -399,7 +414,7 @@ func doScan(
 
 	// Write cache and log after every scan (including watch-mode iterations).
 	if cachePath != "" {
-		c := &cache.Cache{ScannedAt: startTime, Findings: allFindings}
+		c := &cache.Cache{ScannedAt: startTime, Findings: allFindings, Access: access}
 		_ = cache.Save(cachePath, c)
 	}
 	if logPath != "" {
@@ -408,11 +423,11 @@ func doScan(
 
 	switch flagOutput {
 	case "json":
-		if err := output.RenderJSON(allFindings, os.Stdout, cfg, startTime); err != nil {
+		if err := output.RenderJSON(allFindings, os.Stdout, cfg, startTime, access); err != nil {
 			return err
 		}
 	default:
-		output.RenderReport(os.Stdout, allFindings, cfg, startTime, scanErrors)
+		output.RenderReport(os.Stdout, allFindings, cfg, startTime, access)
 	}
 
 	return nil
@@ -421,7 +436,10 @@ func doScan(
 // ── Cluster scan ──────────────────────────────────────────────────────────────
 
 // scanCluster runs all kube scanners for every namespace in the cluster,
-// builds ScanResults, runs classifiers, and returns Findings + per-ns errors.
+// builds ScanResults, runs classifiers, and returns Findings plus an access
+// report. Auth/RBAC failures are recorded as structured coverage gaps rather
+// than free-form error strings, so a cluster that could not be read is never
+// mistaken for a healthy one.
 func scanCluster(
 	ctx context.Context,
 	cfg *config.Config,
@@ -431,28 +449,36 @@ func scanCluster(
 	classifiers []diagnosis.Classifier,
 	nsInclude []string,
 	nsExclude []string,
-) ([]diagnosis.Finding, []string) {
-	var errs []string
-	prefix := fmt.Sprintf("[%s/%s]", env.Name, cluster.Context)
+) ([]diagnosis.Finding, kube.ClusterAccess) {
+	rec := kube.NewAccessRecorder(env.Name, cluster.Context)
+
+	// One cheap request first: if credentials are rejected or the API server
+	// is unreachable, stop here instead of failing ~12 calls per namespace.
+	if err := kube.Preflight(cs); err != nil {
+		rec.Fail("server", err)
+		return nil, rec.Report()
+	}
 
 	// Always resolve the full namespace list first so that wildcard patterns in
 	// --namespace can be matched against the live namespace set.
-	nsFilter := cluster.Namespaces
-	namespaces, err := kube.ResolveNamespaces(ctx, cs, nsFilter, cfg.Settings.DefaultNsExclude)
+	namespaces, err := kube.ResolveNamespaces(ctx, cs, cluster.Namespaces, cfg.Settings.DefaultNsExclude)
 	if err != nil {
-		return nil, []string{fmt.Sprintf("%s resolve namespaces: %v", prefix, err)}
+		rec.Fail(kube.ResNamespaces, err)
+		return nil, rec.Report()
 	}
 
 	// Apply --namespace patterns (exact or wildcard) against the resolved list.
 	if len(nsInclude) > 0 {
 		namespaces, err = kube.MatchNamespaces(nsInclude, namespaces)
 		if err != nil {
-			return nil, []string{fmt.Sprintf("%s namespace pattern: %v", prefix, err)}
+			rec.Fail(kube.ResNamespaces, err)
+			return nil, rec.Report()
 		}
 	}
 
 	// Apply --exclude-ns filter before any API calls.
 	namespaces = applyNamespaceFilters(namespaces, nsInclude, nsExclude)
+	rec.SetNamespacesScanned(len(namespaces))
 
 	results := diagnosis.ScanResults{
 		EnvName:     env.Name,
@@ -460,11 +486,11 @@ func scanCluster(
 		AllPVCNames: make(map[string][]string),
 	}
 
-	// Node scan is cluster-wide (not namespaced).
+	// Node scan is cluster-wide (not namespaced). Namespace-scoped users
+	// commonly lack this permission; it is recorded as a gap, not an error.
 	nodeIssues, err := kube.ListUnhealthyNodes(ctx, cs)
-	if err != nil {
-		errs = append(errs, fmt.Sprintf("%s nodes: %v", prefix, err))
-	} else {
+	rec.Record(kube.ResNodes, "", err)
+	if err == nil {
 		results.Nodes = nodeIssues
 	}
 
@@ -490,137 +516,74 @@ func scanCluster(
 			}
 			defer func() { <-nsSem }()
 
-			var localErrs []string
-
 			// pods + log fetch for CrashLoopBackOff
-			var localPods []kube.PodIssue
 			pods, err := kube.ListUnhealthyPods(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s pods/%s: %v", prefix, ns, err))
-			} else {
-				for i := range pods {
-					if pods[i].Reason == "CrashLoopBackOff" && cfg.Settings.LogTailLines > 0 {
-						raw, lerr := logs.FetchLogs(ctx, cs, ns, pods[i].PodName, pods[i].ContainerName,
-							int64(cfg.Settings.LogTailLines), true)
-						if lerr == nil && raw != "" {
-							pods[i].LogSummary = logs.Summarize(raw)
-						}
+			rec.Record(kube.ResPods, ns, err)
+			for i := range pods {
+				if pods[i].Reason == "CrashLoopBackOff" && cfg.Settings.LogTailLines > 0 {
+					raw, lerr := logs.FetchLogs(ctx, cs, ns, pods[i].PodName, pods[i].ContainerName,
+						int64(cfg.Settings.LogTailLines), true)
+					// Only RBAC denials matter here; a missing previous
+					// container log is normal and not a coverage gap.
+					if kube.ClassifyError(lerr) == kube.ErrKindForbidden {
+						rec.Record(kube.ResPodLogs, ns, lerr)
+					}
+					if lerr == nil && raw != "" {
+						pods[i].LogSummary = logs.Summarize(raw)
 					}
 				}
-				localPods = pods
 			}
 
-			var localDeployments []kube.DeploymentIssue
 			deployments, err := kube.ListUnhealthyDeployments(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s deployments/%s: %v", prefix, ns, err))
-			} else {
-				localDeployments = deployments
-			}
-
-			var localHPAs []kube.HPAIssue
+			rec.Record(kube.ResDeployments, ns, err)
 			hpas, err := kube.ListUnhealthyHPAs(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s hpas/%s: %v", prefix, ns, err))
-			} else {
-				localHPAs = hpas
-			}
-
-			var localServices []kube.ServiceIssue
+			rec.Record(kube.ResHPAs, ns, err)
 			services, err := kube.ListServicesWithNoEndpoints(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s services/%s: %v", prefix, ns, err))
-			} else {
-				localServices = services
-			}
-
-			var localEvents []kube.EventIssue
+			rec.Record(kube.ResServices, ns, err)
 			events, err := kube.ListWarningEvents(ctx, cs, ns, 15*time.Minute)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s events/%s: %v", prefix, ns, err))
-			} else {
-				localEvents = events
-			}
-
-			var localQuotas []kube.QuotaIssue
+			rec.Record(kube.ResEvents, ns, err)
 			quotas, err := kube.ListQuotaIssues(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s quotas/%s: %v", prefix, ns, err))
-			} else {
-				localQuotas = quotas
-			}
-
-			var localPVCs []kube.PVCIssue
+			rec.Record(kube.ResQuotas, ns, err)
 			pvcs, err := kube.ListPendingPVCs(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s pvcs/%s: %v", prefix, ns, err))
-			} else {
-				localPVCs = pvcs
+			rec.Record(kube.ResPVCs, ns, err)
+			pvcNames, pvcNamesErr := kube.ListPVCNames(ctx, cs, ns)
+			// Same resource as ListPendingPVCs — record only if that one succeeded
+			// so a single denial is not counted twice.
+			if err == nil {
+				rec.Record(kube.ResPVCs, ns, pvcNamesErr)
 			}
-
-			var localPVCNames []string
-			pvcNames, err := kube.ListPVCNames(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s pvc-names/%s: %v", prefix, ns, err))
-			} else {
-				localPVCNames = pvcNames
-			}
-
-			var localDaemonSets []kube.DaemonSetIssue
 			daemonsets, err := kube.ListUnhealthyDaemonSets(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s daemonsets/%s: %v", prefix, ns, err))
-			} else {
-				localDaemonSets = daemonsets
-			}
-
-			var localStatefulSets []kube.StatefulSetIssue
+			rec.Record(kube.ResDaemonSets, ns, err)
 			statefulsets, err := kube.ListUnhealthyStatefulSets(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s statefulsets/%s: %v", prefix, ns, err))
-			} else {
-				localStatefulSets = statefulsets
-			}
-
-			var localJobs []kube.JobIssue
+			rec.Record(kube.ResStatefulSets, ns, err)
 			jobs, err := kube.ListFailedJobs(ctx, cs, ns, cfg.Settings.ExcludeCompletedJobs)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s jobs/%s: %v", prefix, ns, err))
-			} else {
-				localJobs = jobs
-			}
-
-			var localCronJobs []kube.CronJobIssue
+			rec.Record(kube.ResJobs, ns, err)
 			cronJobs, err := kube.ListSuspendedCronJobs(ctx, cs, ns)
-			if err != nil {
-				localErrs = append(localErrs, fmt.Sprintf("%s cronjobs/%s: %v", prefix, ns, err))
-			} else {
-				localCronJobs = cronJobs
-			}
+			rec.Record(kube.ResCronJobs, ns, err)
 
-			// Merge into shared results under the mutex.
+			// Merge into shared results under the mutex. Scanners return nil
+			// slices on error, so appending is safe either way.
 			nsMu.Lock()
-			results.Pods = append(results.Pods, localPods...)
-			results.Deployments = append(results.Deployments, localDeployments...)
-			results.HPAs = append(results.HPAs, localHPAs...)
-			results.Services = append(results.Services, localServices...)
-			results.Events = append(results.Events, localEvents...)
-			results.Quotas = append(results.Quotas, localQuotas...)
-			results.PVCs = append(results.PVCs, localPVCs...)
-			if localPVCNames != nil {
-				results.AllPVCNames[ns] = localPVCNames
+			results.Pods = append(results.Pods, pods...)
+			results.Deployments = append(results.Deployments, deployments...)
+			results.HPAs = append(results.HPAs, hpas...)
+			results.Services = append(results.Services, services...)
+			results.Events = append(results.Events, events...)
+			results.Quotas = append(results.Quotas, quotas...)
+			results.PVCs = append(results.PVCs, pvcs...)
+			if pvcNamesErr == nil && pvcNames != nil {
+				results.AllPVCNames[ns] = pvcNames
 			}
-			results.DaemonSets = append(results.DaemonSets, localDaemonSets...)
-			results.StatefulSets = append(results.StatefulSets, localStatefulSets...)
-			results.Jobs = append(results.Jobs, localJobs...)
-			results.CronJobs = append(results.CronJobs, localCronJobs...)
-			errs = append(errs, localErrs...)
+			results.DaemonSets = append(results.DaemonSets, daemonsets...)
+			results.StatefulSets = append(results.StatefulSets, statefulsets...)
+			results.Jobs = append(results.Jobs, jobs...)
+			results.CronJobs = append(results.CronJobs, cronJobs...)
 			nsMu.Unlock()
 		}()
 	}
 	nsWg.Wait()
 
-	return diagnosis.RunAll(results, classifiers), errs
+	return diagnosis.RunAll(results, classifiers), rec.Report()
 }
 
 // ── Filter helpers ────────────────────────────────────────────────────────────
@@ -750,6 +713,9 @@ var categoryAliases = map[string]diagnosis.Category{
 	"crashloop":    diagnosis.CategoryCrashLoop,
 	"crash":        diagnosis.CategoryCrashLoop,
 	"pending":      diagnosis.CategoryPending,
+	"deployment":   diagnosis.CategoryDeploymentRollout,
+	"deployments":  diagnosis.CategoryDeploymentRollout,
+	"rollout":      diagnosis.CategoryDeploymentRollout,
 	"hpa":          diagnosis.CategoryHPACeiling,
 	"noendpoints":  diagnosis.CategoryNoEndpoints,
 	"endpoints":    diagnosis.CategoryNoEndpoints,

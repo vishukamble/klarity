@@ -10,12 +10,44 @@ import (
 	"time"
 
 	"github.com/vishukamble/klarity/pkg/diagnosis"
+	"github.com/vishukamble/klarity/pkg/kube"
 )
 
 // Cache holds the result of the last completed scan.
 type Cache struct {
-	ScannedAt time.Time           `json:"scanned_at"`
-	Findings  []diagnosis.Finding `json:"findings"`
+	ScannedAt time.Time            `json:"scanned_at"`
+	Findings  []diagnosis.Finding  `json:"findings"`
+	Access    []kube.ClusterAccess `json:"access,omitempty"` // per-cluster coverage; absent in pre-1.2 caches
+}
+
+// AccessEqual reports whether two coverage reports are equivalent, ignoring
+// error message text (which can contain changing request IDs or timings).
+func AccessEqual(a, b []kube.ClusterAccess) bool {
+	key := func(list []kube.ClusterAccess) []string {
+		out := make([]string, 0, len(list))
+		for _, c := range list {
+			k := c.EnvName + "\x00" + c.ClusterCtx + "\x00" + string(c.Status())
+			if c.Fatal != nil {
+				k += "\x00" + string(c.Fatal.Kind)
+			}
+			for _, r := range c.DeniedResources() {
+				k += "\x00" + r
+			}
+			out = append(out, k)
+		}
+		sort.Strings(out)
+		return out
+	}
+	ka, kb := key(a), key(b)
+	if len(ka) != len(kb) {
+		return false
+	}
+	for i := range ka {
+		if ka[i] != kb[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // DefaultPath returns the path to the cache file (~/.klarity_cache).

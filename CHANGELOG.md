@@ -1,5 +1,23 @@
 # Changelog
 
+## v1.2.0 — 2026-11-29
+
+### Added
+- **Read-only transport**: every client rejects non-GET requests client-side (`kube.ErrMutationBlocked`)
+- **Per-cluster coverage**: auth failures, unreachable or TLS errors, timeouts and RBAC denials are classified and shown per cluster. A cluster that couldn't be read no longer shows "✅ No issues found"
+- `GET /version` preflight stops a cluster's scan right away on expired credentials or an unreachable API server
+- JSON output: `coverage` per cluster and `clusters_ok/partial/failed` in the summary
+- Slack: "Incomplete coverage" section; sends even when there are 0 findings if any cluster wasn't fully scanned
+- `klarity rbac`: prints the minimal get/list ClusterRole and binding (`--user`/`--group`/`--service-account`)
+- `DeploymentRollout` category: progress deadline exceeded, `ReplicaFailure` (quota/admission blocking pod creation), zero ready replicas
+- `settings.api_timeout_seconds` (default 30): per-request timeout
+- `klarity uninstall` lists the files it will delete and asks to confirm (defaults to No); `--yes` skips the prompt; it refuses to run without a TTY unless `--yes` is given
+
+### Fixed
+- Deployments were listed in every namespace but never classified
+- `$KUBECONFIG` with multiple paths was treated as a single file path
+- go.mod: `k8s.io/api` and `k8s.io/apimachinery` pinned as direct deps; unused `golang.org/x/sync` marked indirect
+
 ## v1.0.4 — 2026-03-23
 
 ### Fixed

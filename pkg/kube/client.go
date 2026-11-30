@@ -11,8 +11,10 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"k8s.io/client-go/kubernetes"
+	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
 
@@ -128,17 +130,47 @@ func BuildClientset(kubeconfigPath, contextName string) (kubernetes.Interface, e
 // cmd/root.go calls this with values from cfg.Settings.APIQps / APIBurst so
 // users can tune the limiter in ~/.klarityconfig.yaml.
 func BuildClientsetWithRateLimit(kubeconfigPath, contextName string, qps float32, burst int) (kubernetes.Interface, error) {
+	return BuildClientsetWithOptions(kubeconfigPath, contextName, ClientOptions{QPS: qps, Burst: burst})
+}
+
+// DefaultRequestTimeout bounds every API request so one unreachable or hung
+// cluster cannot stall the whole scan. client-go's default is no timeout.
+const DefaultRequestTimeout = 30 * time.Second
+
+// ClientOptions tunes the REST client. Zero values select the defaults.
+type ClientOptions struct {
+	QPS     float32
+	Burst   int
+	Timeout time.Duration
+}
+
+// BuildRestConfig loads the kubeconfig context and returns a rest.Config with
+// rate limits, a per-request timeout, and the read-only transport installed.
+// Credentials are whatever the kubeconfig context specifies (token, client
+// cert, or exec plugin such as kubelogin / aws / gke-gcloud-auth-plugin) —
+// klarity never stores or forwards them.
+func BuildRestConfig(kubeconfigPath, contextName string, opts ClientOptions) (*rest.Config, error) {
 	if kubeconfigPath == "" {
 		kubeconfigPath = DefaultKubeconfigPath()
 	}
-	if qps <= 0 {
-		qps = defaultQPS
+	if opts.QPS <= 0 {
+		opts.QPS = defaultQPS
 	}
-	if burst <= 0 {
-		burst = defaultBurst
+	if opts.Burst <= 0 {
+		opts.Burst = defaultBurst
+	}
+	if opts.Timeout <= 0 {
+		opts.Timeout = DefaultRequestTimeout
 	}
 
-	loadingRules := &clientcmd.ClientConfigLoadingRules{ExplicitPath: kubeconfigPath}
+	// $KUBECONFIG may list several files separated by the OS path separator;
+	// honour that like kubectl does instead of treating it as one path.
+	loadingRules := &clientcmd.ClientConfigLoadingRules{}
+	if paths := filepath.SplitList(kubeconfigPath); len(paths) > 1 {
+		loadingRules.Precedence = paths
+	} else {
+		loadingRules.ExplicitPath = kubeconfigPath
+	}
 	overrides := &clientcmd.ConfigOverrides{CurrentContext: contextName}
 	clientConfig := clientcmd.NewNonInteractiveDeferredLoadingClientConfig(loadingRules, overrides)
 
@@ -147,8 +179,19 @@ func BuildClientsetWithRateLimit(kubeconfigPath, contextName string, qps float32
 		return nil, fmt.Errorf("context %q: building REST config: %w", contextName, err)
 	}
 
-	restConfig.QPS = qps
-	restConfig.Burst = burst
+	restConfig.QPS = opts.QPS
+	restConfig.Burst = opts.Burst
+	restConfig.Timeout = opts.Timeout
+	restConfig.Wrap(ReadOnlyTransport)
+	return restConfig, nil
+}
+
+// BuildClientsetWithOptions creates a read-only clientset for contextName.
+func BuildClientsetWithOptions(kubeconfigPath, contextName string, opts ClientOptions) (kubernetes.Interface, error) {
+	restConfig, err := BuildRestConfig(kubeconfigPath, contextName, opts)
+	if err != nil {
+		return nil, err
+	}
 
 	cs, err := kubernetes.NewForConfig(restConfig)
 	if err != nil {

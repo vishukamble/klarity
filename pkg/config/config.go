@@ -55,6 +55,7 @@ type Settings struct {
 	DefaultEnv           string   `yaml:"default_env,omitempty"`
 	APIQps               float32  `yaml:"api_qps,omitempty"`   // default 50
 	APIBurst             int      `yaml:"api_burst,omitempty"` // default 100
+	APITimeoutSeconds    int      `yaml:"api_timeout_seconds,omitempty"` // per-request timeout; default 30
 }
 
 // Slack auth modes.
@@ -213,6 +214,9 @@ func (c *Config) Validate() error {
 	}
 	if c.Settings.ParallelNamespaces < 0 {
 		return errors.New("settings.parallel_namespaces must be >= 0")
+	}
+	if c.Settings.APITimeoutSeconds < 0 {
+		return errors.New("settings.api_timeout_seconds must be >= 0 (0 = default 30s)")
 	}
 	if c.Settings.LogTailLines < 1 {
 		return errors.New("settings.log_tail_lines must be at least 1")

@@ -225,6 +225,17 @@ func TestValidate_NegativeParallelNamespaces(t *testing.T) {
 	assertValidateError(t, cfg, "parallel_namespaces must be >= 0")
 }
 
+func TestValidate_APITimeout(t *testing.T) {
+	cfg := validConfig()
+	cfg.Settings.APITimeoutSeconds = -5
+	assertValidateError(t, cfg, "api_timeout_seconds must be >= 0")
+
+	cfg.Settings.APITimeoutSeconds = 0 // 0 = default, valid
+	if err := cfg.Validate(); err != nil {
+		t.Errorf("api_timeout_seconds=0 should be valid: %v", err)
+	}
+}
+
 // ──────────────────────────────────────────────
 // Save + Load round-trip tests
 // ──────────────────────────────────────────────

@@ -4,8 +4,8 @@
 
 ## Current State
 
-**Last updated:** 2026-04-02
-**Last session focus:** --rescan flag, 5-min cache TTL, honest footer — v1.1.4
+**Last updated:** 2026-11-29
+**Last session focus:** credentials/RBAC coverage, read-only transport, `klarity rbac`, Deployment rollout classifier, uninstall confirm — v1.2.0
 **Build status:** `go build` ✅ | `go vet` ✅ | `go test` ✅ (all pass)
 
 ## Feature Tracker
@@ -40,7 +40,7 @@
 - [x] **FEAT-26:** Config show/path — `cmd/config.go`, pretty-print + path subcommand
 - [x] **FEAT-27:** Node scanner — `pkg/kube/nodes.go` + `pkg/diagnosis/nodes.go`, 5 conditions, renders first
 - [x] **FEAT-28:** `klarity config edit` — opens $EDITOR (fallback nano/vim/vi), validates after save
-- [x] **FEAT-29:** `--version` flag — `cmd/root.go`, currently `1.1.3` ✓
+- [x] **FEAT-29:** `--version` flag — `cmd/root.go`, currently `1.2.0` ✓
 - [x] **FEAT-30:** kubelogin version detection — advisory warning for >= 0.1.19 AKS azurecli mode
 - [x] **FEAT-30b:** `klarity config validate` — context check against kubeconfig with ✓/⚠️
 - [x] **FEAT-32:** JSON output completeness — all categories including NodeIssue
@@ -60,6 +60,11 @@
 - [x] **Wildcard namespace matching** — `MatchNamespaces()` with filepath.Match semantics
 - [x] **v1.1.2 audit fixes** — C1 glob exclude, H1 cache bypass, H2 HPA ÷0, H3 Slack UTF-8, M1 banner width, M2 object_kind, L1 empty slice guard, L2 negative parallel_namespaces validation
 - [x] **v1.1.3 Bubbletea TUI** — `klarity init` now uses full-screen TUI (AltScreen); `klarity config` (no subcommand) opens interactive menu; 13 new TUI unit tests
+- [x] **v1.2.0 access coverage** — `pkg/kube/access.go` (ClassifyError, AccessRecorder, ClusterAccess, Preflight, RequiredPermissions); `pkg/output/access.go` (CoverageLines/CoverageGapLines); per-cluster ⛔/⚠ in table, `coverage` in JSON, Slack "Incomplete coverage"
+- [x] **v1.2.0 read-only transport** — `pkg/kube/readonly.go`, installed via `rest.Config.Wrap` in `BuildRestConfig`; `api_timeout_seconds` (default 30); multi-path `$KUBECONFIG`
+- [x] **v1.2.0 `klarity rbac`** — `cmd/rbac.go` + `pkg/output/rbac.go`; ClusterRole generated from `kube.RequiredPermissions`
+- [x] **v1.2.0 DeploymentRollout classifier** — `pkg/diagnosis/deployment.go`; ReplicaFailure / ProgressDeadlineExceeded / 0 ready
+- [x] **v1.2.0 uninstall confirm** — `cmd/uninstall.go` plan→confirm→execute; `--yes`; refuses without TTY
 - [x] **v1.1.4 cache UX** — `--rescan` flag forces fresh scan (bypasses cache); 5-min TTL auto-expires stale cache; footer "Next scan in X" removed; cached banner → "(from Xs ago · --rescan to force fresh)"; 3 new tests
 
 ## Architecture Decisions
@@ -99,6 +104,14 @@
 32. `runConfigMenu()` in `cmd/config.go` owns the `tea.NewProgram` call and post-TUI dispatch (show/validate/reinit); `cmd/config_tui.go` is pure model/view.
 33. `runFallbackPath` kept in `cmd/init.go` (uses huh) for future "Edit groupings" path; currently never called since TUI shows "edit not yet available" message.
 34. `runInit(nil, nil)` is safe — nil cmd guard added at kubelogin warning print site; `&cobra.Command{}` passed from `runConfigMenu` reinit action.
+
+35. Read-only is enforced at the HTTP layer: `ReadOnlyTransport` rejects anything but GET/HEAD/OPTIONS. SelfSubjectAccessReview deliberately NOT used (it is a POST/create) — RBAC gaps come from 403s on the real list calls.
+36. `gatherFindings` returns `([]Finding, []kube.ClusterAccess)`; scan errors are no longer free-form strings. `RenderReport`/`RenderJSON` take `[]kube.ClusterAccess`. Coverage is NOT a Finding (not counted as an issue).
+37. Preflight `GET /version`: auth/unreachable/TLS/timeout → cluster `failed`, zero further calls. 403 on /version tolerated.
+38. Forbidden → `Denied[resource][]ns` ("" = cluster-scoped); other errors → `Problems`, deduped by kind+resource with Count. pods/log recorded only when Forbidden (missing previous-container log is normal).
+39. Cache stores `Access` (omitempty); "Still current" requires `cache.Equal` AND `cache.AccessEqual` (ignores message text).
+40. DeploymentRolloutClassifier skips partial unavailability (pod classifiers cover it), desired=0, and paused deployments.
+41. Go is only installed in WSL on the dev machine: `wsl.exe -e sh -c 'cd /mnt/c/Users/vishu/PycharmProjects/klarity && go build -o /tmp/klarity . && go vet ./... && go test ./...'`.
 
 ## Known Issues / Blockers
 

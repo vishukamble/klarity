@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
 )
@@ -100,5 +101,76 @@ func TestListUnhealthyDeployments_MixedHealthy(t *testing.T) {
 	}
 	if len(issues) != 1 || issues[0].DeploymentName != "bad-worker" {
 		t.Errorf("expected only bad-worker, got %v", issues)
+	}
+}
+
+func TestDeploymentIssue_RolloutConditions(t *testing.T) {
+	tests := []struct {
+		name         string
+		conds        []appsv1.DeploymentCondition
+		wantDeadline bool
+		wantFailure  string
+	}{
+		{"no conditions", nil, false, ""},
+		{
+			"progress deadline exceeded",
+			[]appsv1.DeploymentCondition{{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionFalse,
+				Reason: "ProgressDeadlineExceeded", Message: `ReplicaSet "api-7d" has timed out progressing.`}},
+			true, "",
+		},
+		{
+			"progressing true is fine",
+			[]appsv1.DeploymentCondition{{Type: appsv1.DeploymentProgressing, Status: corev1.ConditionTrue,
+				Reason: "NewReplicaSetAvailable"}},
+			false, "",
+		},
+		{
+			"replica failure uses message",
+			[]appsv1.DeploymentCondition{{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue,
+				Reason: "FailedCreate", Message: `pods "api-x" is forbidden: exceeded quota: compute`}},
+			false, `pods "api-x" is forbidden: exceeded quota: compute`,
+		},
+		{
+			"replica failure falls back to reason",
+			[]appsv1.DeploymentCondition{{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionTrue,
+				Reason: "FailedCreate"}},
+			false, "FailedCreate",
+		},
+		{
+			"replica failure false ignored",
+			[]appsv1.DeploymentCondition{{Type: appsv1.DeploymentReplicaFailure, Status: corev1.ConditionFalse,
+				Reason: "FailedCreate", Message: "old"}},
+			false, "",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			dep := appsv1.Deployment{
+				ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: "ns"},
+				Spec:       appsv1.DeploymentSpec{Replicas: int32p(3)},
+				Status:     appsv1.DeploymentStatus{ReadyReplicas: 3, Conditions: tt.conds},
+			}
+			got := deploymentIssue(dep)
+			if got.ProgressDeadlineExceeded != tt.wantDeadline {
+				t.Errorf("ProgressDeadlineExceeded = %v, want %v", got.ProgressDeadlineExceeded, tt.wantDeadline)
+			}
+			if got.ReplicaFailure != tt.wantFailure {
+				t.Errorf("ReplicaFailure = %q, want %q", got.ReplicaFailure, tt.wantFailure)
+			}
+		})
+	}
+}
+
+// A fully-ready deployment whose latest rollout hit its deadline is still reported.
+func TestListUnhealthyDeployments_StuckRolloutAllReady(t *testing.T) {
+	dep := healthyDeployment("api", "default", 2)
+	dep.Status.Conditions = []appsv1.DeploymentCondition{{Type: appsv1.DeploymentProgressing,
+		Status: corev1.ConditionFalse, Reason: "ProgressDeadlineExceeded"}}
+	issues, err := ListUnhealthyDeployments(context.Background(), fake.NewSimpleClientset(dep), "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(issues) != 1 || !issues[0].ProgressDeadlineExceeded {
+		t.Fatalf("want stuck rollout reported, got %+v", issues)
 	}
 }

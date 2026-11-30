@@ -19,6 +19,7 @@ const (
 	CategoryImagePull          Category = "ImagePull"
 	CategoryCrashLoop          Category = "CrashLoop"
 	CategoryPending            Category = "Pending"
+	CategoryDeploymentRollout  Category = "DeploymentRollout"
 	CategoryHPACeiling         Category = "HPACeiling"
 	CategoryNoEndpoints        Category = "NoEndpoints"
 	CategoryQuotaExhausted     Category = "QuotaExhausted"

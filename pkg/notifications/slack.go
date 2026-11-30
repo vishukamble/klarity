@@ -25,9 +25,13 @@ var DefaultHTTPClient HTTPClient = &http.Client{Timeout: 10 * time.Second}
 
 // ScanMeta carries metadata about the scan for message formatting.
 type ScanMeta struct {
-	Timestamp   time.Time
-	EnvCount    int
+	Timestamp    time.Time
+	EnvCount     int
 	ClusterCount int
+	// CoverageGaps lists clusters that could not be fully scanned, one
+	// pre-built line each (e.g. "prod/aks-eu — not scanned: credentials rejected").
+	// A zero-issue report must never hide clusters klarity could not read.
+	CoverageGaps []string
 }
 
 // ── Slack Block Kit types ────────────────────────────────────────────────────
@@ -172,6 +176,18 @@ func FormatSummary(findings []diagnosis.Finding, meta ScanMeta) slackMessage {
 			Type: "section",
 			Text: &slackText{Type: "mrkdwn", Text: text},
 		})
+	}
+
+	if len(meta.CoverageGaps) > 0 {
+		text := "*:warning: Incomplete coverage*\n• " + strings.Join(meta.CoverageGaps, "\n• ")
+		if runes := []rune(text); len(runes) > 2900 {
+			text = string(runes[:2900]) + "\n_…truncated_"
+		}
+		blocks = append(blocks, slackBlock{
+			Type: "section",
+			Text: &slackText{Type: "mrkdwn", Text: text},
+		})
+		footer += fmt.Sprintf(" · %d cluster(s) with incomplete coverage", len(meta.CoverageGaps))
 	}
 
 	blocks = append(blocks,

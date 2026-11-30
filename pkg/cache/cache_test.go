@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vishukamble/klarity/pkg/diagnosis"
+	"github.com/vishukamble/klarity/pkg/kube"
 )
 
 func TestLoad_MissingFile(t *testing.T) {
@@ -142,5 +143,49 @@ func TestEqual_DifferentContent(t *testing.T) {
 	b := []diagnosis.Finding{{PodName: "pod-a", OneLiner: "err b"}} // different OneLiner
 	if Equal(a, b) {
 		t.Error("findings with different content should not be equal")
+	}
+}
+
+func TestAccessEqual(t *testing.T) {
+	ok := kube.ClusterAccess{EnvName: "p", ClusterCtx: "a"}
+	denied := kube.ClusterAccess{EnvName: "p", ClusterCtx: "a", Denied: map[string][]string{"jobs": {"x"}}}
+	failedA := kube.ClusterAccess{EnvName: "p", ClusterCtx: "a", Fatal: &kube.AccessProblem{Kind: kube.ErrKindAuth, Message: "req-id 1"}}
+	failedB := kube.ClusterAccess{EnvName: "p", ClusterCtx: "a", Fatal: &kube.AccessProblem{Kind: kube.ErrKindAuth, Message: "req-id 2"}}
+	other := kube.ClusterAccess{EnvName: "p", ClusterCtx: "b"}
+
+	tests := []struct {
+		name string
+		a, b []kube.ClusterAccess
+		want bool
+	}{
+		{"both nil", nil, nil, true},
+		{"same", []kube.ClusterAccess{ok}, []kube.ClusterAccess{ok}, true},
+		{"order independent", []kube.ClusterAccess{ok, other}, []kube.ClusterAccess{other, ok}, true},
+		{"message text ignored", []kube.ClusterAccess{failedA}, []kube.ClusterAccess{failedB}, true},
+		{"status change", []kube.ClusterAccess{ok}, []kube.ClusterAccess{denied}, false},
+		{"length change", []kube.ClusterAccess{ok}, nil, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := AccessEqual(tt.a, tt.b); got != tt.want {
+				t.Errorf("AccessEqual = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCacheRoundTripWithAccess(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "cache")
+	in := &Cache{ScannedAt: time.Now().UTC().Truncate(time.Second),
+		Access: []kube.ClusterAccess{{EnvName: "p", ClusterCtx: "a", Denied: map[string][]string{"nodes": {""}}}}}
+	if err := Save(path, in); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !AccessEqual(in.Access, out.Access) {
+		t.Errorf("access lost in round trip: %+v", out.Access)
 	}
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/vishukamble/klarity/pkg/config"
 	"github.com/vishukamble/klarity/pkg/diagnosis"
+	"github.com/vishukamble/klarity/pkg/kube"
 )
 
 // ── Category metadata ─────────────────────────────────────────────────────────
@@ -187,6 +188,15 @@ var categorySpecs = map[diagnosis.Category]catSpec{
 		headers: []string{"Namespace", "StatefulSet", "Summary"},
 		rowFn:   genericRow,
 	},
+	diagnosis.CategoryDeploymentRollout: {
+		icon:    "🚧",
+		label:   "Deployment Rollout",
+		headers: []string{"Namespace", "Deployment", "Ready", "Why"},
+		rowFn: func(f diagnosis.Finding) []string {
+			ready := detailOr(f, "ready", "?") + "/" + detailOr(f, "desired", "?")
+			return []string{f.Namespace, detailOr(f, "deployment", "-"), ready, wrapText(f.OneLiner, wrapWidth)}
+		},
+	},
 	diagnosis.CategoryWarningEvent: {
 		icon:    "⚠️ ",
 		label:   "Warning Events",
@@ -252,6 +262,7 @@ var categoryOrder = []diagnosis.Category{
 	diagnosis.CategoryImagePull,
 	diagnosis.CategoryCrashLoop,
 	diagnosis.CategoryPending,
+	diagnosis.CategoryDeploymentRollout,
 	diagnosis.CategoryHPACeiling,
 	diagnosis.CategoryNoEndpoints,
 	diagnosis.CategoryQuotaExhausted,
@@ -273,8 +284,9 @@ func RenderReport(
 	findings []diagnosis.Finding,
 	cfg *config.Config,
 	startTime time.Time,
-	scanErrors []string,
+	access []kube.ClusterAccess,
 ) {
+	accessByCluster := indexAccess(access)
 	// Index findings by (envName, clusterCtx, category).
 	type key struct{ env, cluster string; cat diagnosis.Category }
 	byKey := make(map[key][]diagnosis.Finding)
@@ -291,11 +303,19 @@ func RenderReport(
 	total := len(findings)
 
 	// ── Title banner ────────────────────────────────────────────────────────
+	clusterSummary := fmt.Sprintf("%d scanned", countClusters(cfg))
+	if len(access) > 0 {
+		ok, partial, _ := coverageCounts(access)
+		clusterSummary = fmt.Sprintf("%d/%d scanned", ok+partial, countClusters(cfg))
+		if partial > 0 {
+			clusterSummary += fmt.Sprintf(", %d partial", partial)
+		}
+	}
 	banner := fmt.Sprintf(
-		"  klarity scan — %s\n  Environments: %d | Clusters: %d scanned | Issues: %d found",
+		"  klarity scan — %s\n  Environments: %d | Clusters: %s | Issues: %d found",
 		startTime.Format("2006-01-02 15:04:05 MST"),
 		len(cfg.Environments),
-		countClusters(cfg),
+		clusterSummary,
 		total,
 	)
 	topLine := "╔" + strings.Repeat("═", sepWidth) + "╗"
@@ -308,14 +328,6 @@ func RenderReport(
 	}
 	fmt.Fprintln(w, BoldStyle.Render(botLine))
 	fmt.Fprintln(w)
-
-	// Print scan errors (if any) before the report body.
-	if len(scanErrors) > 0 {
-		for _, e := range scanErrors {
-			fmt.Fprintf(w, "%s\n", SeverityStyle(diagnosis.SeverityWarning).Render("⚠ "+e))
-		}
-		fmt.Fprintln(w)
-	}
 
 	// ── Env sections ─────────────────────────────────────────────────────────
 	for _, env := range sortedEnvs(cfg) {
@@ -331,6 +343,21 @@ func RenderReport(
 			fmt.Fprintln(w, DimStyle.Render(clusterLine))
 			fmt.Fprintln(w)
 
+			// Coverage first: a cluster klarity could not read must never look healthy.
+			acc, haveAccess := accessByCluster[accessKey{env.Name, cluster.Context}]
+			if haveAccess && acc.Status() == kube.AccessFailed {
+				fmt.Fprintln(w, SeverityStyle(diagnosis.SeverityCritical).Render("  ⛔ "+CoverageLines(acc)[0]))
+				fmt.Fprintln(w)
+				continue
+			}
+			partial := haveAccess && acc.Status() == kube.AccessPartial
+			if partial {
+				for _, line := range CoverageLines(acc) {
+					fmt.Fprintln(w, SeverityStyle(diagnosis.SeverityWarning).Render("  ⚠ "+line))
+				}
+				fmt.Fprintln(w)
+			}
+
 			// Gather findings for this cluster.
 			clusterHasFindings := false
 			for _, cat := range categoryOrder {
@@ -344,7 +371,11 @@ func RenderReport(
 			}
 
 			if !clusterHasFindings {
-				fmt.Fprintln(w, DimStyle.Render("  ✅ No issues found."))
+				if partial {
+					fmt.Fprintln(w, DimStyle.Render("  ✅ No issues found in the resources klarity could read."))
+				} else {
+					fmt.Fprintln(w, DimStyle.Render("  ✅ No issues found."))
+				}
 				if kubeSystemExcluded(cluster, cfg.Settings.DefaultNsExclude) {
 					fmt.Fprintln(w, DimStyle.Render("   ℹ kube-system excluded — use --namespace kube-system to scan it"))
 				}

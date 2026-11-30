@@ -9,6 +9,7 @@ import (
 
 	"github.com/vishukamble/klarity/pkg/config"
 	"github.com/vishukamble/klarity/pkg/diagnosis"
+	"github.com/vishukamble/klarity/pkg/kube"
 )
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -84,7 +85,7 @@ func crashFinding(env, cluster, ns, pod string) diagnosis.Finding {
 func TestRenderJSON_EmptyFindings(t *testing.T) {
 	cfg := makeConfig(prodEnv("prod-us"))
 	var buf bytes.Buffer
-	err := RenderJSON(nil, &buf, cfg, time.Now())
+	err := RenderJSON(nil, &buf, cfg, time.Now(), nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -105,7 +106,7 @@ func TestRenderJSON_Fields(t *testing.T) {
 	cfg := makeConfig(prodEnv("prod-us"))
 	f := oomFinding("prod", "prod-us", "payments", "pay-api-abc")
 	var buf bytes.Buffer
-	if err := RenderJSON([]diagnosis.Finding{f}, &buf, cfg, time.Now()); err != nil {
+	if err := RenderJSON([]diagnosis.Finding{f}, &buf, cfg, time.Now(), nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -144,7 +145,7 @@ func TestRenderJSON_NoANSI(t *testing.T) {
 	cfg := makeConfig(prodEnv("prod-us"))
 	f := oomFinding("prod", "prod-us", "ns", "pod")
 	var buf bytes.Buffer
-	_ = RenderJSON([]diagnosis.Finding{f}, &buf, cfg, time.Now())
+	_ = RenderJSON([]diagnosis.Finding{f}, &buf, cfg, time.Now(), nil)
 
 	if strings.Contains(buf.String(), "\x1b[") {
 		t.Error("JSON output contains ANSI escape codes")
@@ -158,7 +159,7 @@ func TestRenderJSON_MultipleFindings(t *testing.T) {
 		crashFinding("prod", "prod-us", "ns2", "pod-b"),
 	}
 	var buf bytes.Buffer
-	if err := RenderJSON(findings, &buf, cfg, time.Now()); err != nil {
+	if err := RenderJSON(findings, &buf, cfg, time.Now(), nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
@@ -180,7 +181,7 @@ func TestRenderJSON_ByEnvironmentIncludesZero(t *testing.T) {
 		oomFinding("prod", "prod-us", "ns1", "pod-a"),
 	}
 	var buf bytes.Buffer
-	if err := RenderJSON(findings, &buf, cfg, time.Now()); err != nil {
+	if err := RenderJSON(findings, &buf, cfg, time.Now(), nil); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	var out map[string]interface{}
@@ -268,10 +269,17 @@ func TestRenderReport_EmptyCategoryHidden(t *testing.T) {
 func TestRenderReport_ScanErrorsShown(t *testing.T) {
 	cfg := makeConfig(prodEnv("prod-us"))
 	var buf bytes.Buffer
-	RenderReport(&buf, nil, cfg, time.Now(), []string{"prod-us: context not found"})
+	access := []kube.ClusterAccess{{
+		EnvName: "prod", ClusterCtx: "prod-us",
+		Fatal: &kube.AccessProblem{Resource: "kubeconfig", Kind: kube.ErrKindOther, Message: `context "prod-us" not found`},
+	}}
+	RenderReport(&buf, nil, cfg, time.Now(), access)
 	out := buf.String()
-	if !strings.Contains(out, "context not found") {
+	if !strings.Contains(out, "not found") {
 		t.Error("output missing scan error message")
+	}
+	if strings.Contains(out, "No issues found") {
+		t.Error("failed cluster must not be reported as healthy")
 	}
 }
 

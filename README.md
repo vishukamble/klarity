@@ -100,7 +100,7 @@ klarity --output json | jq '.summary'
 | **DaemonSets** | Desired vs ready, misscheduled pods |
 | **Services** | No matching endpoints (selector mismatch) |
 | **HPAs** | At max replicas, metric overshoot, missing targets |
-| **Deployments** | Unavailable replicas, ready/desired mismatch |
+| **Deployments** | Stuck rollouts (progress deadline exceeded), pod creation blocked by quota/admission (`ReplicaFailure`), zero ready replicas |
 | **Jobs / CronJobs** | Failed jobs, suspended CronJobs, deadline exceeded |
 | **PVCs** | Stuck in Pending, missing PVC references with typo suggestions |
 | **Nodes** | NotReady, MemoryPressure, DiskPressure, PIDPressure, NetworkUnavailable |
@@ -149,6 +149,8 @@ klarity doesn't just report symptoms — it extracts root causes:
 | `klarity slack setup` | Configure Slack notifications |
 | `klarity config validate` | Validate config and verify cluster contexts exist in kubeconfig |
 | `klarity --history` | Show history of past scans from `~/.klarity.log`. Use `--history 20` for more, `--history --env prod` to filter |
+| `klarity rbac` | Print the minimal read-only ClusterRole klarity needs (`--user`, `--group`, `--service-account ns/name`) |
+| `klarity uninstall` | List and remove the binary, config, cache and log after confirmation (`--yes` to skip the prompt) |
 
 ---
 
@@ -199,6 +201,43 @@ klarity writes two files after every scan:
 
 Running `klarity` mid-interval shows cached results immediately with a `(cached Xm ago, scanning...)` label. If the background scan finds different results, the screen re-renders automatically. If the scan fails, the cached result is kept with a warning.
 
+
+## Credentials, RBAC & Read-only Guarantees
+
+**Credentials.** klarity stores no credentials. Each cluster is reached through its kubeconfig
+context exactly as `kubectl` would: token, client certificate, or exec plugin (`kubelogin`,
+`aws eks get-token`, `gke-gcloud-auth-plugin`). `$KUBECONFIG` with multiple files is supported.
+Every request has a timeout (`settings.api_timeout_seconds`, default 30), so one dead cluster
+doesn't stall the scan.
+
+**Read-only, enforced.** Every client is built with an HTTP transport that only allows
+`GET`/`HEAD`/`OPTIONS`. Any create, update, patch or delete is rejected client-side before it
+leaves your machine, so read-only is guaranteed by construction rather than by convention.
+
+**RBAC differences across clusters.** Clusters rarely grant the same permissions. klarity
+records what it could and could not read for each cluster, and never shows a cluster it
+couldn't read as healthy:
+
+```
+──── aks-prod-eu ────
+  ⛔ Not scanned: credentials rejected or expired — re-authenticate (az login · …) and retry
+
+──── eks-staging ────
+  ⚠ No RBAC access to cronjobs (12/12 ns), nodes — run 'klarity rbac' for the minimal read-only role
+  ✅ No issues found in the resources klarity could read.
+```
+
+- One `GET /version` preflight per cluster detects expired credentials or an unreachable API
+  server before klarity makes about a dozen calls per namespace.
+- Namespace-scoped users: set `namespaces.mode: include` for that cluster. klarity then never
+  needs to list namespaces, and missing node access shows up as a gap, not an error.
+- `--output json` adds `coverage` (`ok` / `partial` / `failed`, denied resources, hint) to each
+  cluster, and `clusters_ok/partial/failed` to the summary, so CI can tell "0 issues" apart from
+  "couldn't look".
+- `klarity slack send` posts an "Incomplete coverage" section, even when there are no findings.
+- `klarity rbac --group sre | kubectl apply --context <ctx> -f -` grants exactly the `get`/`list`
+  permissions the scanners use. The role comes from the same list the scanners use, so the
+  two can't drift apart.
 
 ## AKS / Azure CLI Authentication
 

@@ -447,3 +447,26 @@ func isSlackError(err error, target **SlackError) bool {
 	}
 	return false
 }
+
+func TestFormatSummary_CoverageGaps(t *testing.T) {
+	meta := ScanMeta{Timestamp: time.Now(), EnvCount: 1, ClusterCount: 2,
+		CoverageGaps: []string{"prod/aks-eu — Not scanned: credentials rejected"}}
+
+	msg := FormatSummary(nil, meta)
+	raw, _ := json.Marshal(msg)
+	s := string(raw)
+	if !strings.Contains(s, "Incomplete coverage") || !strings.Contains(s, "prod/aks-eu") {
+		t.Errorf("coverage gaps missing from Slack message: %s", s)
+	}
+	if !strings.Contains(msg.Text, "1 cluster(s) with incomplete coverage") {
+		t.Errorf("fallback text missing gap count: %q", msg.Text)
+	}
+}
+
+func TestFormatSummary_NoGapsNoSection(t *testing.T) {
+	msg := FormatSummary(nil, ScanMeta{Timestamp: time.Now()})
+	raw, _ := json.Marshal(msg)
+	if strings.Contains(string(raw), "Incomplete coverage") {
+		t.Error("coverage section rendered without gaps")
+	}
+}

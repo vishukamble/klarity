@@ -14,6 +14,7 @@ import (
 
 	"github.com/vishukamble/klarity/pkg/config"
 	"github.com/vishukamble/klarity/pkg/notifications"
+	"github.com/vishukamble/klarity/pkg/output"
 )
 
 var (
@@ -204,9 +205,12 @@ func runSlackSend(_ *cobra.Command, _ []string) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
 
-	findings, _ := gatherFindings(ctx, cfg, buildClassifiers(), nil, nil)
+	findings, access := gatherFindings(ctx, cfg, buildClassifiers(), nil, nil)
+	gaps := output.CoverageGapLines(access)
 
-	if len(findings) == 0 {
+	// Only skip the post when the scan was genuinely clean. If any cluster
+	// could not be read, "no issues" is not a trustworthy result — send it.
+	if len(findings) == 0 && len(gaps) == 0 {
 		fmt.Println("✅ No issues found — nothing to send")
 		return nil
 	}
@@ -215,6 +219,7 @@ func runSlackSend(_ *cobra.Command, _ []string) error {
 		Timestamp:    time.Now(),
 		EnvCount:     len(cfg.Environments),
 		ClusterCount: countConfigClusters(cfg),
+		CoverageGaps: gaps,
 	}
 
 	if err := notifications.SendSummary(notifications.DefaultHTTPClient, cfg.Notifications.Slack, findings, meta); err != nil {

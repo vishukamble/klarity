@@ -4,14 +4,33 @@
 
 ## What To Do Next
 
-All core features implemented. All audit bugs fixed. Bubbletea TUI shipped. Cache UX polished.
+All core features implemented. Access coverage + read-only transport shipped (v1.2.0).
 
 ### High priority
 
-- **`klarity uninstall` confirmation prompt** — `cmd/uninstall.go` still lacks interactive confirmation before deleting files; add a `huh.Confirm` prompt before any removal.
 - **TUI "Edit groupings" path** — `cmd/init_tui.go` shows "edit not yet available" when user presses `e` in phase 0. Wire up `runFallbackPath` (kept in `cmd/init.go`) as the edit path, or implement inline editing in the TUI.
+- **Live-cluster smoke test of v1.2.0** — coverage output verified only with fake clientsets + httptest. Run against a real cluster with an expired token and a namespace-scoped user.
 
-### Done this session (v1.1.4)
+### Ideas (not started)
+
+- Exit code for CI: e.g. `--fail-on partial|failed` so pipelines fail when coverage is incomplete (today exit code is 0 regardless).
+- `klarity config validate --access`: per-context preflight + one `List(limit=1)` per resource, printing a permission matrix (reads only; no SelfSubjectAccessReview).
+- Parallel exec-plugin prompts: interactive kubelogin/device-code flows across parallel clusters can interleave; consider serializing auth when `interactiveMode` is set.
+
+### Done this session (v1.2.0)
+
+- ✅ `pkg/kube/readonly.go` — `ReadOnlyTransport` (GET/HEAD/OPTIONS only), installed in `BuildRestConfig`; `ClientOptions{QPS,Burst,Timeout}`; multi-path `$KUBECONFIG`
+- ✅ `pkg/kube/access.go` — `ClassifyError`, `Preflight`, `AccessRecorder`/`ClusterAccess`, `RequiredPermissions`
+- ✅ `cmd/root.go` — `gatherFindings`/`scanCluster` return coverage; preflight; per-resource `Record`
+- ✅ `pkg/output/access.go`, `table.go`, `json.go` — ⛔/⚠ per cluster, `N/M scanned` banner, JSON `coverage` + summary counts
+- ✅ `pkg/notifications/slack.go` + `cmd/slack.go` — "Incomplete coverage" section; sends when 0 findings but gaps exist
+- ✅ `cmd/rbac.go` + `pkg/output/rbac.go` — `klarity rbac`
+- ✅ `pkg/diagnosis/deployment.go` — `DeploymentRolloutClassifier`; `pkg/kube/deployments.go` parses Progressing/ReplicaFailure
+- ✅ `cmd/uninstall.go` — confirm prompt (default No), `--yes`, no-TTY refusal
+- ✅ `pkg/cache` — `Access` field + `AccessEqual`; `pkg/config` — `api_timeout_seconds`
+- ✅ go.mod tidied; version `1.2.0`; README "Credentials, RBAC & Read-only" section; CHANGELOG
+
+### Done previous session (v1.1.4)
 
 - ✅ `cmd/root.go` — `flagRescan bool` added; `--rescan` flag bypasses cache (sets `filteredScan=true`); `cacheTTLMinutes=5` constant; stale-TTL check nulls `cachedData` before hit check; cached banner changed to `"(from %s ago · --rescan to force fresh)"`
 - ✅ `pkg/output/summary.go` — removed "Next scan in Xm Ys (--interval N)" countdown from `renderFooter`; footer now shows only per-env summary counts
