@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>klarity | Kubernetes Multi-Cluster Health Inspector</title>
     <meta name="description" content="One command. Every cluster. Everything that's wrong. Multi-cluster diagnostic CLI for SREs.">
+    <link rel="canonical" href="https://getklarity.dev/">
+    <meta name="theme-color" content="#0d1117">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="klarity">
+    <meta property="og:url" content="https://getklarity.dev/">
+    <meta property="og:title" content="klarity — One command. Every cluster. Diagnosed.">
+    <meta property="og:description" content="Read-only Kubernetes diagnostic CLI: scans every cluster in parallel, extracts root causes from logs, and tells you exactly which clusters it couldn't read.">
+    <meta property="og:image" content="https://getklarity.dev/web-app-manifest-512x512.png">
+    <meta property="og:image:width" content="512">
+    <meta property="og:image:height" content="512">
+    <meta property="og:image:alt" content="klarity logo">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="klarity — One command. Every cluster. Diagnosed.">
+    <meta name="twitter:description" content="Read-only Kubernetes diagnostic CLI for SREs. Multi-cluster, root causes from logs, honest coverage reporting.">
+    <meta name="twitter:image" content="https://getklarity.dev/web-app-manifest-512x512.png">
     <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96"/>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg"/>
     <link rel="shortcut icon" href="/favicon.ico"/>
@@ -96,6 +111,32 @@
             font-size: 0.75rem;
         }
 
+        .coverage-line { font-family:var(--mono); font-size:12.5px; padding:4px 0 10px 8px; line-height:1.5; }
+        .coverage-line--fail { color:#f85149; }
+        .coverage-line--warn { color:#f59e0b; }
+        .coverage-line--ok   { color:#484f58; padding-top:0; }
+        .new-card__tag--sec  { background:rgba(63,185,80,0.1); color:#3fb950; border-color:rgba(63,185,80,0.25); }
+        .new-card__tag--cov  { background:rgba(245,158,11,0.1); color:#f59e0b; border-color:rgba(245,158,11,0.25); }
+        .new-card__tag--roll { background:rgba(248,81,73,0.08); color:#f85149; border-color:rgba(248,81,73,0.2); }
+        .md-white { color:#e6edf3; font-weight:600; }
+        /* Grid items default to min-width:auto, so long unbreakable paths in a
+           demo would widen the column past the viewport on phones. */
+        .new-features-grid > * { min-width:0; }
+        .mini-demo, .coverage-line { overflow-wrap:anywhere; }
+        .md-json-key { color:#a371f7; }
+        .md-json-str { color:#a5d6ff; }
+
+        .older-releases { margin-top:3rem; }
+        .older-releases > summary {
+            cursor:pointer; list-style:none; text-align:center; color:var(--text-dim);
+            font-size:0.9rem; padding:12px; border:1px solid var(--border); border-radius:100px;
+            width:fit-content; margin:0 auto 2rem; transition:var(--transition);
+        }
+        .older-releases > summary::-webkit-details-marker { display:none; }
+        .older-releases > summary:hover { color:var(--accent); border-color:var(--accent); }
+        .older-releases[open] > summary .when-closed { display:none; }
+        .older-releases:not([open]) > summary .when-open { display:none; }
+
         @media(max-width:900px){
             .commands-grid { grid-template-columns:1fr; }
             .new-features-grid { grid-template-columns:1fr; }
@@ -123,7 +164,7 @@
 </nav>
 
 <header class="hero">
-    <div class="badge">v1.1.4 Live</div>
+    <div class="badge">v1.2.0 Live</div>
     <h1 class="mitra-headline">One command.<br>Every cluster.<br><span class="highlight">Diagnosed.</span></h1>
     <p class="subtitle">A read-only Kubernetes diagnostic CLI that scans clusters in parallel, extracts root causes from logs, and surfaces the answer in one screen.</p>
     <div class="install-box" onclick="copyInstallCmd()">
@@ -148,7 +189,7 @@
             <div class="terminal-body">
                 <div class="term-box amber-border">
                     <div class="term-white">klarity — 2026-04-01 09:14:22 CST</div>
-                    <div class="term-dim">Environments: 3 | Clusters: 7 scanned | Issues: 4 found</div>
+                    <div class="term-dim">Environments: 3 | Clusters: 6/7 scanned, 1 partial | Issues: 4 found</div>
                 </div>
                 <div class="env-row">
                     <span class="status-indicator red"></span>
@@ -184,8 +225,30 @@
                         </div>
                     </div>
                 </div>
+                <div class="issue-section">
+                    <div class="issue-label">🚧 <span class="term-white">Deployment Rollout</span></div>
+                    <div class="term-table blue-border">
+                        <div class="t-row t-head" style="grid-template-columns:150px 180px 100px 1fr;">
+                            <span>Namespace</span><span>Deployment</span><span>Ready</span><span>Why</span>
+                        </div>
+                        <div class="t-row" style="grid-template-columns:150px 180px 100px 1fr;">
+                            <span class="term-blue">checkout</span><span>payments-api</span><span>0/3</span><span class="term-red">pods cannot be created: exceeded quota: compute</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="cluster-row">
+                    <span class="term-slate">── aks-payments-prod-eastus </span>
+                    <div class="cluster-line"></div>
+                </div>
+                <div class="coverage-line coverage-line--fail">⛔ Not scanned: credentials rejected or expired — re-authenticate (az login · kubelogin) and retry</div>
+                <div class="cluster-row">
+                    <span class="term-slate">── eks-payments-staging </span>
+                    <div class="cluster-line"></div>
+                </div>
+                <div class="coverage-line coverage-line--warn">⚠ No RBAC access to cronjobs (12/12 ns), nodes — run 'klarity rbac' for the minimal read-only role</div>
+                <div class="coverage-line coverage-line--ok">✅ No issues found in the resources klarity could read.</div>
                 <div class="term-box dim-border" style="margin-bottom:0;">
-                    <div class="term-dim">Summary: 3 issues in prod-payments | 1 in staging | 0 in dev</div>
+                    <div class="term-dim">Summary: 4 issues in prod-payments | 0 in staging | 0 in dev</div>
                 </div>
             </div>
         </div>
@@ -205,8 +268,8 @@
             </div>
             <div class="bento-item">
                 <div class="card-icon">🛡️</div>
-                <h3>Strictly Read-Only</h3>
-                <p>Perfectly safe for production. klarity only performs get and list operations. Never mutates resources.</p>
+                <h3>Read-Only, Enforced</h3>
+                <p>Every API client rejects create, update, patch and delete before the request leaves your machine. Safe for production by construction, not by convention.</p>
             </div>
             <div class="bento-item">
                 <div class="card-icon">⌨️</div>
@@ -220,10 +283,83 @@
     <section class="whats-new-section" style="margin-bottom:6rem;">
         <div class="section-eyebrow">
             <span class="eyebrow-line"></span>
-            <span class="eyebrow-text">v1.1.3</span>
+            <span class="eyebrow-text">v1.2.0</span>
             <span class="eyebrow-line"></span>
         </div>
         <h2 class="section-title">What's new</h2>
+        <div class="new-features-grid">
+
+            <!-- v1.2.0 Row 1: wide — coverage -->
+            <div class="new-card new-card--wide">
+                <div class="new-card__tag new-card__tag--cov">Honest Coverage</div>
+                <h3 class="new-card__title">A cluster klarity couldn't read never looks healthy</h3>
+                <p class="new-card__body">Expired tokens, unreachable API servers, TLS errors and RBAC gaps are classified per cluster. A single <code class="inline-code">GET /version</code> preflight per cluster catches bad credentials before any namespace calls go out, and every request has a timeout, so one dead cluster can't stall the scan.</p>
+                <div class="mini-demo">
+                    <div class="md-line"><span class="md-dim">Environments: 3 | Clusters: 6/7 scanned, 1 partial | Issues: 4 found</span></div>
+                    <div class="md-div"></div>
+                    <div class="md-line"><span class="md-dim">── aks-payments-prod-eastus</span></div>
+                    <div class="md-line"><span class="md-red">⛔ Not scanned: credentials rejected or expired — re-authenticate (az login · kubelogin) and retry</span></div>
+                    <div class="md-line"><span class="md-dim">── eks-payments-staging</span></div>
+                    <div class="md-line"><span class="md-warn">⚠ No RBAC access to cronjobs (12/12 ns), nodes — run 'klarity rbac'</span></div>
+                    <div class="md-line"><span class="md-dim">✅ No issues found in the resources klarity could read.</span></div>
+                </div>
+            </div>
+
+            <!-- v1.2.0 Row 2 -->
+            <div class="new-card">
+                <div class="new-card__tag new-card__tag--sec">Safety</div>
+                <h3 class="new-card__title">Read-only, enforced in the transport</h3>
+                <p class="new-card__body">Every client only lets <code class="inline-code">GET</code>, <code class="inline-code">HEAD</code> and <code class="inline-code">OPTIONS</code> through. Writes are refused before they leave your machine, and a test proves a delete never reaches the server.</p>
+                <div class="mini-demo">
+                    <div class="md-line"><span class="md-good">GET&nbsp;&nbsp;&nbsp;</span><span class="md-dim">…/checkout/pods</span><span class="md-good">✓</span></div>
+                    <div class="md-line"><span class="md-good">GET&nbsp;&nbsp;&nbsp;</span><span class="md-dim">…/checkout/deployments</span><span class="md-good">✓</span></div>
+                    <div class="md-div"></div>
+                    <div class="md-line"><span class="md-red">DELETE</span><span class="md-dim">…/checkout/pods/api-7c2</span></div>
+                    <div class="md-line"><span class="md-red">✗ klarity is read-only: non-GET request blocked</span></div>
+                </div>
+            </div>
+
+            <div class="new-card">
+                <div class="new-card__tag new-card__tag--perf">RBAC</div>
+                <h3 class="new-card__title"><code class="inline-code">klarity rbac</code> — least privilege in one pipe</h3>
+                <p class="new-card__body">Prints a ClusterRole with exactly the <code class="inline-code">get</code>/<code class="inline-code">list</code> permissions the scanners use, generated from the same permission list, so the two never drift. klarity only prints it; you review and apply it.</p>
+                <div class="mini-demo">
+                    <div class="md-line"><span class="md-prompt">$</span><span class="md-cmd">klarity rbac --group <span class="md-amber">sre</span> | kubectl apply -f -</span></div>
+                    <div class="md-div"></div>
+                    <div class="md-line"><span class="md-dim">clusterrole.rbac.authorization.k8s.io/klarity-reader created</span></div>
+                    <div class="md-line"><span class="md-dim">clusterrolebinding.rbac.authorization.k8s.io/klarity-reader created</span></div>
+                </div>
+            </div>
+
+            <!-- v1.2.0 Row 3 -->
+            <div class="new-card">
+                <div class="new-card__tag new-card__tag--roll">Rollouts</div>
+                <h3 class="new-card__title">Stuck rollouts surfaced</h3>
+                <p class="new-card__body">New <code class="inline-code">DeploymentRollout</code> category: progress deadline exceeded, zero ready replicas, and quota or admission blocking pod creation. No other check can see that last case, because no pods exist.</p>
+                <div class="mini-demo">
+                    <div class="md-line"><span class="md-white">🚧 Deployment Rollout</span></div>
+                    <div class="md-line"><span class="md-blue">checkout/payments-api</span><span class="md-red">0/3 · exceeded quota</span></div>
+                    <div class="md-line"><span class="md-blue">search/indexer</span><span class="md-warn">4/4 · rollout stuck (1/4 updated)</span></div>
+                </div>
+            </div>
+
+            <div class="new-card">
+                <div class="new-card__tag new-card__tag--fix">CI-ready</div>
+                <h3 class="new-card__title">JSON tells you if "0 issues" is real</h3>
+                <p class="new-card__body">Each cluster gets <code class="inline-code">coverage.status</code> (<code class="inline-code">ok</code> / <code class="inline-code">partial</code> / <code class="inline-code">failed</code>) with a hint, and Slack reports include an "Incomplete coverage" section.</p>
+                <div class="mini-demo">
+                    <div class="md-line"><span class="md-json-key">"coverage"</span>: {</div>
+                    <div class="md-line">&nbsp;&nbsp;<span class="md-json-key">"status"</span>: <span class="md-json-str">"failed"</span>,</div>
+                    <div class="md-line">&nbsp;&nbsp;<span class="md-json-key">"fatal"</span>: { <span class="md-json-key">"kind"</span>: <span class="md-json-str">"auth"</span> },</div>
+                    <div class="md-line">&nbsp;&nbsp;<span class="md-json-key">"hint"</span>: <span class="md-json-str">"credentials rejected or expired…"</span></div>
+                    <div class="md-line">}</div>
+                </div>
+            </div>
+
+        </div>
+
+        <details class="older-releases">
+            <summary><span class="when-closed">Show earlier releases (v1.1.x) ↓</span><span class="when-open">Hide earlier releases ↑</span></summary>
         <div class="new-features-grid">
 
             <!-- Row 1: wide — TUI -->
@@ -339,11 +475,14 @@
                     <div class="md-line"><span class="md-good">✓ Posted to Slack — 11 issues</span></div>
                     <div class="md-div"></div>
                     <div class="md-line"><span class="md-prompt">$</span><span class="md-cmd">klarity uninstall</span></div>
-                    <div class="md-line"><span class="md-good">✓ removed binary, config, cache, log</span></div>
+                    <div class="md-line"><span class="md-dim">The following files will be permanently deleted: …</span></div>
+                    <div class="md-line"><span class="md-warn">Delete these 4 files? This cannot be undone.</span><span class="md-dim">[Yes, uninstall / No]</span></div>
+                    <div class="md-line"><span class="md-good">✓ klarity uninstalled. 4 items removed.</span></div>
                 </div>
             </div>
 
         </div>
+        </details>
     </section>
 
     <!-- Commands Reference -->
@@ -362,7 +501,8 @@
                 <div class="cmd-line"><code>klarity init <span class="cmd-flag">--reset</span></code><span>Reconfigure — backs up existing config first</span></div>
                 <div class="cmd-line"><code>klarity config</code><span>Full-screen interactive config menu</span></div>
                 <div class="cmd-line"><code>klarity update</code><span>Self-update to the latest release</span></div>
-                <div class="cmd-line"><code>klarity uninstall</code><span>Remove binary, config, cache, and logs</span></div>
+                <div class="cmd-line"><code>klarity uninstall</code><span>List files, confirm, then remove binary, config, cache, and logs</span></div>
+                <div class="cmd-line"><code>klarity uninstall <span class="cmd-flag">--yes</span></code><span>Skip the prompt (required without a terminal)</span></div>
             </div>
 
             <div class="cmd-group">
@@ -382,13 +522,14 @@
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">-n</span> <span class="cmd-val">"billing-*"</span></code><span>Wildcard namespace filter (glob)</span></div>
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">--exclude-ns</span> <span class="cmd-val">"test-*"</span></code><span>Exclude namespaces by glob pattern</span></div>
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">--category</span> <span class="cmd-val">oom,crashloop</span></code><span>Show only specific issue categories</span></div>
+                <div class="cmd-line"><code>klarity <span class="cmd-flag">--category</span> <span class="cmd-val">rollout</span></code><span>Only stuck or blocked Deployment rollouts</span></div>
             </div>
 
             <div class="cmd-group">
                 <div class="cmd-group__label">History &amp; Output</div>
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">--history</span></code><span>Show last 10 scan summaries</span></div>
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">--history</span> <span class="cmd-val">25</span></code><span>Show last N scan summaries</span></div>
-                <div class="cmd-line"><code>klarity <span class="cmd-flag">-o</span> <span class="cmd-val">json</span></code><span>Output as JSON (for CI or piping)</span></div>
+                <div class="cmd-line"><code>klarity <span class="cmd-flag">-o</span> <span class="cmd-val">json</span></code><span>JSON with per-cluster coverage (for CI or piping)</span></div>
                 <div class="cmd-line"><code>klarity <span class="cmd-flag">--interval</span> <span class="cmd-val">60</span></code><span>Override scan interval in seconds</span></div>
             </div>
 
@@ -407,6 +548,19 @@
                 <div class="cmd-line"><code>klarity slack send</code><span>Post report for critical-tier environments</span></div>
                 <div class="cmd-line"><code>klarity slack send <span class="cmd-flag">-e</span> <span class="cmd-val">prod-payments</span></code><span>Post report for specific environment</span></div>
                 <div class="cmd-line"><code>klarity slack send <span class="cmd-flag">--all</span></code><span>Post report for all environments</span></div>
+            </div>
+
+            <div class="cmd-group">
+                <div class="cmd-group__label">Access &amp; RBAC</div>
+                <div class="cmd-line"><code>klarity rbac</code><span>Print the minimal read-only ClusterRole + binding</span></div>
+                <div class="cmd-line"><code>klarity rbac <span class="cmd-flag">--group</span> <span class="cmd-val">sre</span></code><span>Bind to a group (also --user, --service-account ns/name)</span></div>
+                <div class="cmd-line"><code>klarity rbac | kubectl apply <span class="cmd-flag">-f</span> -</code><span>Review, then apply it yourself — klarity never applies it</span></div>
+            </div>
+
+            <div class="cmd-group">
+                <div class="cmd-group__label">Settings</div>
+                <div class="cmd-line"><code>api_timeout_seconds: <span class="cmd-val">30</span></code><span>Per-request timeout so one dead cluster can't stall a scan</span></div>
+                <div class="cmd-line"><code>namespaces.mode: <span class="cmd-val">include</span></code><span>For namespace-scoped users who can't list namespaces</span></div>
             </div>
 
         </div>
